@@ -12,7 +12,8 @@
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
-  margin: 0; background: var(--bg); color: var(--text); line-height: 1.6; overflow-x: hidden;
+  margin: 0; background: radial-gradient(circle at 50% 0, rgba(47,101,161,.07), transparent 320px), var(--bg);
+  color: var(--text); line-height: 1.6; overflow-x: hidden;
   font-family: Cairo, system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
   padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
 }
@@ -26,26 +27,45 @@ h2 { margin: 0 0 12px; font-size: 1.05rem; color: var(--navy); }
 h3 { margin: 0 0 10px; font-size: .95rem; color: var(--navy); }
 code { background: #eef2f7; padding: 2px 6px; border-radius: 6px; }
 
-/* header: logo, title, buttons */
+/* Petromaint-inspired navy portal header */
+.site-utility {
+  min-height: 36px; display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 6px clamp(14px, 4vw, 48px); background: #07172f;
+  color: #dbe7f5; border-bottom: 1px solid rgba(255,255,255,.08);
+}
+.utility-brand { color: #fff; text-decoration: none; font-size: .78rem; font-weight: 800; letter-spacing: .12em; }
+.utility-links { display: flex; align-items: center; gap: 6px; }
+.utility-links a {
+  color: #cbd6e5; text-decoration: none; font-size: .78rem; font-weight: 700;
+  padding: 4px 9px; border-radius: 999px;
+}
+.utility-links a.active { background: rgba(237,220,44,.12); color: var(--yellow); }
 header {
   position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; align-items: center;
-  justify-content: space-between; gap: 10px; padding: max(8px, env(safe-area-inset-top)) 20px 8px;
-  background: var(--navy); color: #fff;
-  border-bottom: 4px solid; border-image: linear-gradient(90deg, var(--yellow), var(--red)) 1;
+  justify-content: space-between; gap: 10px; padding: max(10px, env(safe-area-inset-top)) clamp(14px, 4vw, 48px) 10px;
+  background: linear-gradient(105deg, #07172f 0%, #0b2a52 58%, #07172f 100%); color: #fff;
+  border-bottom: 4px solid; border-image: linear-gradient(90deg, var(--yellow), var(--red), var(--yellow)) 1;
+  box-shadow: 0 8px 22px rgba(3,15,33,.16);
 }
 .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.brand h1, .brand strong { margin: 0; font-size: 1.1rem; line-height: 1.3; }
-#subTitle { display: block; font-size: .78rem; color: #b9c4d6; }
+.brand h1, .brand strong { margin: 0; font-size: 1.08rem; line-height: 1.3; }
+#subTitle { display: block; margin-top: 3px; font-size: .76rem; color: #b9c4d6; letter-spacing: .04em; }
 .header-actions, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .hdr-btn, .btn {
   background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); color: #fff;
   padding: 9px 14px; border-radius: 10px; font-weight: 700; font-size: .85rem; transition: background .15s;
 }
 .hdr-btn:hover, .btn:hover { background: rgba(255,255,255,.22); }
+.lang-toggle {
+  display: inline-grid !important; place-items: center; flex: none; width: 44px; height: 44px;
+  min-width: 44px; min-height: 44px; padding: 0; border-radius: 50%; font-size: .76rem;
+  font-weight: 800; letter-spacing: .02em; line-height: 1;
+}
+.lang-toggle:hover { background: var(--yellow); border-color: var(--yellow); color: var(--navy); }
 .btn-danger { background: #991b1b; border-color: #fca5a5; }
 /* the logo image has the same dark navy as the header, so it needs no frame */
-.pm-tile { flex: none; display: grid; place-items: center; width: 72px; height: 72px; }
-.pm-logo { width: 100%; height: 100%; object-fit: contain; display: block; }
+.pm-tile { flex: none; display: grid; place-items: center; width: 68px; height: 68px; }
+.pm-logo { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 3px 8px rgba(0,0,0,.22)); }
 .pm-logo-lg { display: block; width: 96px; height: 96px; object-fit: contain; margin: 0 auto 12px; border-radius: 20px; box-shadow: 0 6px 22px rgba(3,15,33,.35); }
 
 /* buttons + inputs */
@@ -66,7 +86,15 @@ input:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgb
 /* page width, login box, cards */
 .container { max-width: 760px; margin: 24px auto; padding: 0 16px 60px; }
 .container.wide { max-width: 1180px; }
-.login-box { max-width: 420px; margin: 40px auto; padding: 28px; background: var(--card); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); }
+.login-box {
+  max-width: 420px; margin: 40px auto; padding: 28px; background: var(--card);
+  border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow);
+  position: relative; overflow: hidden;
+}
+.login-box::before {
+  content: ''; position: absolute; inset-inline: 0; top: 0; height: 5px;
+  background: linear-gradient(90deg, var(--yellow), var(--red), var(--yellow));
+}
 .login-box h2 { margin: 0 0 18px; text-align: center; font-size: 1.25rem; }
 .error-text { margin-top: 10px; text-align: center; color: var(--accent); font-weight: 700; font-size: .88rem; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 18px; box-shadow: var(--shadow); }
@@ -113,29 +141,14 @@ th { background: #f8fafc; color: var(--navy); }
 .pm-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .pm-eye { margin-inline-start: 6px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
 
-/* the "verify you are human" box and the lock message on the login screens */
-/* honeypot: invisible to people, bots fill it in */
-.pm-hp { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; clip-path: inset(50%); }
-.pm-hc { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; margin: 4px 0 12px; padding: 10px 14px; background: #fafafa; border: 1px solid #d0d5dd; border-radius: 10px; color: #1f2937; font-size: 15px; font-weight: 500; text-align: start; }
-.pm-hc:disabled { opacity: .55; }
-.pm-box { flex: none; position: relative; width: 28px; height: 28px; border: 2px solid #7c8794; border-radius: 5px; background: #fff; }
-.pm-t { flex: 1; }
-.pm-by { flex: none; max-width: 34%; font-size: 10px; line-height: 1.25; color: #6b7280; text-align: end; }
-.pm-hc[data-s=busy] .pm-box { border: 3px solid #e5e7eb; border-top-color: var(--navy); border-radius: 50%; animation: pmspin .8s linear infinite; }
-.pm-hc[data-s=ok] { background: #f0fdf4; border-color: #86efac; }
-.pm-hc[data-s=ok] .pm-box { background: #16a34a; border-color: #16a34a; }
-.pm-hc[data-s=ok] .pm-box::after { content: ""; position: absolute; left: 8px; top: 2px; width: 7px; height: 14px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); }
-.pm-hc[data-s=err] { background: #fef2f2; border-color: #fca5a5; }
-.pm-hc[data-s=err] .pm-box { border-color: var(--red); }
-@keyframes pmspin { to { transform: rotate(360deg); } }
+.pm-turnstile { display: flex; justify-content: center; width: 100%; min-height: 65px; margin: 4px 0 12px; color: var(--muted); font-size: .82rem; }
+.pm-turnstile iframe { max-width: 100%; }
 .pm-rem { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: .9rem; cursor: pointer; }
 .pm-rem input { width: 20px; height: 20px; margin: 0; accent-color: var(--navy); }
 .pm-lockmsg { padding: 10px 12px; background: #fef2f2; border: 1px solid #fca5a5; border-radius: 8px; }
 .pm-pw { position: relative; }
 .pm-pw input { padding-inline-end: 46px; }
 .pm-eye-in { position: absolute; inset-inline-end: 4px; top: 50%; transform: translateY(-50%); margin: 0; border: 0; background: transparent; font-size: 1.1rem; padding: 8px 10px; }
-@media (prefers-reduced-motion: reduce) { .pm-hc[data-s=busy] .pm-box { animation-duration: 2.4s; } }
-
 /* small screens. Tables turn into cards because 8 columns never fit on a phone */
 /* iOS zooms into inputs smaller than 16px, this stops that */
 @media (pointer: coarse) { input, select, textarea { font-size: 16px; } }
@@ -143,11 +156,16 @@ th { background: #f8fafc; color: var(--navy); }
 @media (max-width: 900px) { .add-form, .pw-form { grid-template-columns: 1fr; } }
 @media (max-width: 800px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } .grid-2 > *, .grid-3 > * { min-width: 0; } }
 @media (max-width: 720px) {
+  .site-utility { min-height: 34px; padding: 5px 12px; }
+  .utility-brand { font-size: .72rem; }
+  .utility-links a { font-size: .72rem; padding: 4px 7px; }
   header { position: static; padding: 10px 14px; }
   .brand { flex: 1 1 100%; }
   .brand h1, .brand strong { font-size: 1rem; }
   .pm-tile { width: 56px; height: 56px; }
-  .header-actions, .actions { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
+  .header-actions { width: auto; display: flex; flex: 0 0 auto; margin-inline-start: auto; }
+  .actions { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
+  .actions .lang-toggle { grid-column: 1 / -1; justify-self: end; }
   .hdr-btn, .btn, .btn-primary, .primary-btn, .submit-btn, .btn-sm-reset, .btn-sm-del { min-height: 44px; }
   .container { margin: 14px auto; padding: 0 12px 48px; }
   .login-box { margin: 14px auto; padding: 20px; }

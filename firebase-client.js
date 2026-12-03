@@ -36,8 +36,16 @@
     return result.data;
   }
 
-  async function signIn(username, password, remember) {
+  async function verifyTurnstile(token) {
+    const result = await call('verifyTurnstile', { token: token });
+    if (!result || result.verified !== true) {
+      throw new Error('Cloudflare verification was not accepted.');
+    }
+  }
+
+  async function signIn(username, password, remember, turnstileToken) {
     initialize();
+    await verifyTurnstile(turnstileToken);
     await auth.setPersistence(remember
       ? firebase.auth.Auth.Persistence.LOCAL
       : firebase.auth.Auth.Persistence.SESSION);
@@ -45,8 +53,8 @@
     return credential.user;
   }
 
-  async function loginEmployee(username, password, remember) {
-    await signIn(username, password, remember);
+  async function loginEmployee(username, password, remember, turnstileToken) {
+    await signIn(username, password, remember, turnstileToken);
     try {
       return await call('getEmployeeSnapshot');
     } catch (error) {
@@ -55,8 +63,8 @@
     }
   }
 
-  async function loginManagement(username, password, remember) {
-    const user = await signIn(username, password, remember);
+  async function loginManagement(username, password, remember, turnstileToken) {
+    const user = await signIn(username, password, remember, turnstileToken);
     try {
       const token = await user.getIdTokenResult(true);
       if (token.claims.management !== true) {

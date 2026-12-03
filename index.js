@@ -11,7 +11,7 @@
   const i18n = {
     ar: {
       dir: 'rtl',
-      toggleBtn: 'English',
+      toggleBtn: 'EN',
       title: 'بتـرومنت | تقييم الزملاء الشهري',
       sub: 'PETROMAINT • بوابة الموظفين',
       logout: 'تسجيل خروج',
@@ -39,7 +39,7 @@
     },
     en: {
       dir: 'ltr',
-      toggleBtn: 'العربية',
+      toggleBtn: 'AR',
       title: 'Petromaint | Monthly Peer Rating',
       sub: 'PETROMAINT • Employee Portal',
       logout: 'Logout',
@@ -71,7 +71,8 @@
   async function login() {
     const u = document.getElementById('loginUser').value.trim();
     const p = document.getElementById('loginPass').value;
-    const r = await shield.attempt(async remember => FirebaseData.loginEmployee(u, p, remember));
+    const r = await shield.attempt(async (remember, turnstileToken) =>
+      FirebaseData.loginEmployee(u, p, remember, turnstileToken));
     if (!r.ok) return;
     storeCache = r.value;
     enter(r.value.profile);
@@ -260,6 +261,8 @@
     document.documentElement.lang = currentLang;
     document.documentElement.dir = t.dir;
     document.getElementById('langToggle').textContent = t.toggleBtn;
+    document.getElementById('langToggle').setAttribute('aria-label',
+      currentLang === 'ar' ? 'Switch language to English' : 'تغيير اللغة إلى العربية');
     document.getElementById('appTitle').textContent = t.title;
     document.getElementById('subTitle').textContent = t.sub;
     document.getElementById('logoutBtn').textContent = t.logout;

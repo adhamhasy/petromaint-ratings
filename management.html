@@ -13,16 +13,25 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" />
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="style.css?v=3" />
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-functions-compat.js"></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>
 <script src="firebase-config.js"></script>
 <script src="firebase-client.js"></script>
 <script src="shield.js?v=2"></script>
 </head>
 <body>
 <noscript><p style="padding:24px;text-align:center">يتطلب هذا الموقع تفعيل JavaScript. / This site requires JavaScript.</p></noscript>
+
+<div class="site-utility" aria-label="Petromaint portal navigation">
+  <a class="utility-brand" href="https://www.petromaint.net/" target="_blank" rel="noopener">PETROMAINT</a>
+  <nav class="utility-links" aria-label="Portal">
+    <a href="index.html" data-ar="بوابة الموظفين" data-en="Employee Portal">بوابة الموظفين</a>
+    <a class="active" href="management.html" data-ar="بوابة الإدارة" data-en="Management">بوابة الإدارة</a>
+  </nav>
+</div>
 
 <header>
   <div class="brand">
@@ -35,7 +44,7 @@
     <button class="btn" id="exportBtn" onclick="exportJson()" style="display:none;">تصدير JSON</button>
     <button class="btn btn-danger" id="clearAllBtn" onclick="clearAllData()" style="display:none;">مسح البيانات</button>
     <button class="btn" id="managementLogoutBtn" onclick="managementLogout()" style="display:none;">تسجيل خروج</button>
-    <button class="btn" id="managementLangBtn" onclick="toggleLang()">English</button>
+    <button class="btn lang-toggle" id="managementLangBtn" onclick="toggleLang()" aria-label="Switch language to English">EN</button>
   </div>
 </header>
 

@@ -30,7 +30,8 @@
   async function managementLogin() {
     const u = document.getElementById('managementUserInput').value.trim();
     const p = document.getElementById('managementPassInput').value;
-    const r = await managementShield.attempt(async remember => FirebaseData.loginManagement(u, p, remember));
+    const r = await managementShield.attempt(async (remember, turnstileToken) =>
+      FirebaseData.loginManagement(u, p, remember, turnstileToken));
     if (!r.ok) return;
     storeCache = r.value;
     managementEnter();
@@ -413,7 +414,9 @@
     lang = lang === 'ar' ? 'en' : 'ar';
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-    document.getElementById('managementLangBtn').textContent = lang === 'ar' ? 'English' : 'العربية';
+    document.getElementById('managementLangBtn').textContent = lang === 'ar' ? 'EN' : 'AR';
+    document.getElementById('managementLangBtn').setAttribute('aria-label',
+      lang === 'ar' ? 'Switch language to English' : 'تغيير اللغة إلى العربية');
     document.getElementById('managementTitle').textContent = lang === 'ar' ? 'بتـرومنت | لوحة الإدارة والتقارير' : 'Petromaint Management | Ratings & Reports';
     document.getElementById('managementLoginHeading').textContent = lang === 'ar' ? 'تسجيل دخول الإدارة' : 'Management Sign In';
     document.getElementById('managementUserLabel').textContent = lang === 'ar' ? 'اسم مستخدم الإدارة' : 'Management Username';

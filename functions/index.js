@@ -7,6 +7,7 @@ const { Storage } = require('@google-cloud/storage');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { setGlobalOptions } = require('firebase-functions/v2');
+const { defineSecret } = require('firebase-functions/params');
 
 const firebaseConfig = JSON.parse(process.env.FIREBASE_CONFIG || '{}');
 const projectId = process.env.GCLOUD_PROJECT || firebaseConfig.projectId;
@@ -22,6 +23,7 @@ const auth = getAuth();
 const storage = new Storage();
 const employees = db.ref('employees');
 const votes = db.ref('votes');
+const turnstileSecret = defineSecret('TURNSTILE_SECRET_KEY');
 const USERNAME_RE = /^[a-z0-9._-]{1,64}$/;
 const SCORE_VALUES = new Set([1, 2, 3]);
 
@@ -84,6 +86,40 @@ function flattenVotes(voteTree) {
   });
   return flattened;
 }
+
+exports.verifyTurnstile = onCall({ secrets: [turnstileSecret] }, async request => {
+  const token = cleanText(request.data.token, 'Cloudflare token', 2048);
+  const secret = turnstileSecret.value();
+  if (!secret) throw new HttpsError('failed-precondition', 'Cloudflare verification is not configured.');
+
+  let response;
+  try {
+    response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        secret,
+        response: token,
+        remoteip: request.rawRequest.ip || ''
+      })
+    });
+  } catch (error) {
+    console.error('Cloudflare Siteverify request failed.', error);
+    throw new HttpsError('unavailable', 'Cloudflare verification is temporarily unavailable.');
+  }
+  if (!response.ok) {
+    throw new HttpsError('unavailable', 'Cloudflare verification is temporarily unavailable.');
+  }
+
+  const result = await response.json();
+  const permittedHostnames = (process.env.TURNSTILE_HOSTNAMES || 'adhamhasy.github.io')
+    .split(',').map(hostname => hostname.trim().toLowerCase()).filter(Boolean);
+  if (!result.success || result.action !== 'login' ||
+      !permittedHostnames.includes(String(result.hostname || '').toLowerCase())) {
+    throw new HttpsError('unauthenticated', 'Complete the Cloudflare challenge and try again.');
+  }
+  return { verified: true };
+});
 
 exports.getEmployeeSnapshot = onCall(async request => {
   const user = requireUser(request);
