@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B2545" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <link rel="icon" href="logo.png" />
+  <link rel="apple-touch-icon" href="logo.png" />
+  <title>Petromaint HR | لوحة تقارير نهاية العام</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" />
+  <link rel="stylesheet" href="style.css?v=2" />
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-functions-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="firebase-client.js"></script>
+<script src="shield.js?v=2"></script>
+</head>
+<body>
+<noscript><p style="padding:24px;text-align:center">يتطلب هذا الموقع تفعيل JavaScript. / This site requires JavaScript.</p></noscript>
+
+<header>
+  <div class="brand">
+    <span class="pm-tile" data-pm-logo></span>
+    <strong id="hrTitle">بتـرومنت HR | لوحة التقييم والبيانات</strong>
+  </div>
+  <div class="actions">
+    <button class="btn pm-auth-only" onclick="window.print()" data-ar="طباعة" data-en="Print">طباعة</button>
+    <button class="btn pm-auth-only" onclick="exportCsv()" data-ar="تصدير Excel" data-en="Export Excel">تصدير Excel</button>
+    <button class="btn" id="exportBtn" onclick="exportJson()" style="display:none;">تصدير JSON</button>
+    <button class="btn btn-danger" id="clearAllBtn" onclick="clearAllData()" style="display:none;">مسح البيانات</button>
+    <button class="btn" id="hrLogoutBtn" onclick="hrLogout()" style="display:none;">تسجيل خروج</button>
+    <button class="btn" id="hrLangBtn" onclick="toggleLang()">English</button>
+  </div>
+</header>
+
+<div class="container wide">
+  <div id="hrLoginView" class="login-box">
+    <h2 id="hrLoginHeading">تسجيل دخول الموارد البشرية (HR)</h2>
+    <div class="field">
+      <label id="hrUserLabel" for="hrUserInput">اسم مستخدم HR</label>
+      <input type="text" id="hrUserInput" autocomplete="username" />
+    </div>
+    <div class="field">
+      <label id="hrPassLabel" for="hrPassInput">كلمة مرور HR</label>
+      <input type="password" id="hrPassInput" autocomplete="current-password" />
+    </div>
+    <button class="btn-primary" style="width:100%;" id="hrLoginBtn" onclick="hrLogin()">دخول</button>
+    <div class="error-text" id="hrLoginError"></div>
+  </div>
+
+  <div id="hrDashboardView" style="display:none;">
+    <div class="stats" id="statsRow"></div>
+
+    <!-- add employee form -->
+    <div class="card no-print">
+      <h2 id="addEmpTitle">إنشاء حساب موظف جديد</h2>
+      <div class="add-form">
+        <input type="text" id="empNameAr" placeholder="الاسم بالعربية" />
+        <input type="text" id="empNameEn" placeholder="Name in English" />
+        <input type="text" id="empUsername" placeholder="اسم المستخدم / Username" />
+        <input type="password" id="empPassword" autocomplete="new-password" placeholder="كلمة المرور / Password (12+)" />
+        <button class="btn-primary" id="addEmpBtn" onclick="addEmployee()">إضافة حساب</button>
+      </div>
+      <div class="error-text" id="addEmpError" style="text-align:start;"></div>
+    </div>
+
+    <!-- filter by employee, reset someone's vote -->
+    <div class="toolbar">
+      <div>
+        <strong id="filterLabel">عرض بيانات موظف محدد:</strong>
+        <select id="employeeFilter" onchange="renderDashboard()"></select>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <strong id="resetLabel">إعادة ضبط تصويت:</strong>
+        <select id="resetVoterSelect"></select>
+        <select id="resetMonthSelect">
+          <option value="0">يناير / Jan</option>
+          <option value="1">فبراير / Feb</option>
+          <option value="2">مارس / Mar</option>
+          <option value="3">أبريل / Apr</option>
+          <option value="4">مايو / May</option>
+          <option value="5">يونيو / Jun</option>
+          <option value="6">يوليو / Jul</option>
+          <option value="7">أغسطس / Aug</option>
+          <option value="8">سبتمبر / Sep</option>
+          <option value="9">أكتوبر / Oct</option>
+          <option value="10" selected>نوفمبر / Nov</option>
+          <option value="11">ديسمبر / Dec</option>
+        </select>
+        <button class="btn-sm-reset" id="resetVoteBtn" onclick="resetEmployeeMonthVote()">إعادة ضبط التصويت</button>
+      </div>
+    </div>
+
+    <!-- yearly charts -->
+    <div class="grid-2">
+      <div class="card">
+        <h2 id="yearBarTitle">رسم السنة الكاملة: متوسط التقييم لكل موظف (من 3)</h2>
+        <canvas id="yearBarChart"></canvas>
+      </div>
+      <div class="card">
+        <h2 id="yearTrendTitle">رسم السنة الكاملة: تطور الأداء عبر الأشهر (يناير – ديسمبر)</h2>
+        <canvas id="yearTrendChart"></canvas>
+      </div>
+    </div>
+
+    <!-- one small chart per month -->
+    <div class="card">
+      <h2 id="allMonthsTitle">رسم بياني مستقل لكل شهر (يناير – ديسمبر)</h2>
+      <div class="grid-3" id="monthlyChartsGrid"></div>
+    </div>
+
+    <!-- who rated who -->
+    <div class="card">
+      <h2 id="choicesTitle">سجل الاختيارات (من اختار ماذا)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th id="thMonth">الشهر</th>
+            <th id="thRater">المُقيِّم (من اختار)</th>
+            <th id="thTarget">المُقيَّم (الزميل)</th>
+            <th id="thChoiceTeam">العمل الجماعي</th>
+            <th id="thChoiceHard">الاجتهاد</th>
+          </tr>
+        </thead>
+        <tbody id="choicesTableBody"></tbody>
+      </table>
+    </div>
+
+    <!-- change HR password (this browser only) -->
+    <div class="card no-print" id="pwCard">
+      <h2 data-ar="تغيير كلمة مرور HR" data-en="Change HR password">تغيير كلمة مرور HR</h2>
+      <div class="add-form pw-form">
+        <input type="password" id="pwOld" autocomplete="current-password" placeholder="كلمة المرور الحالية" data-ph-ar="كلمة المرور الحالية" data-ph-en="Current password" />
+        <input type="password" id="pwNew" autocomplete="new-password" placeholder="كلمة المرور الجديدة (12 حرفاً على الأقل)" data-ph-ar="كلمة المرور الجديدة (12 حرفاً على الأقل)" data-ph-en="New password (12+ characters)" />
+        <input type="password" id="pwNew2" autocomplete="new-password" placeholder="تأكيد كلمة المرور" data-ph-ar="تأكيد كلمة المرور" data-ph-en="Confirm new password" />
+        <button class="btn-primary" onclick="changeHrPassword()" data-ar="حفظ" data-en="Save">حفظ</button>
+      </div>
+      <div class="error-text" id="pwMsg" role="status" style="text-align:start;"></div>
+    </div>
+
+    <!-- accounts table -->
+    <div class="card">
+      <h2 id="tableTitle">حسابات الموظفين والتقدير السنوي</h2>
+      <table>
+        <thead>
+          <tr>
+            <th id="thName">الموظف</th>
+            <th id="thUser">اسم المستخدم</th>
+            <th id="thTeam">العمل الجماعي</th>
+            <th id="thHard">الاجتهاد</th>
+            <th id="thAvg">متوسط السنة</th>
+            <th id="thGrade">التقدير</th>
+            <th id="thAction">حذف</th>
+          </tr>
+        </thead>
+        <tbody id="hrTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="hr-dashboard.js?v=3"></script>
+</body>
+</html>

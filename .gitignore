@@ -1,0 +1,14 @@
+.firebase/
+.firebaserc
+functions/node_modules/
+functions/.env*
+service-account*.json
+*-adminsdk-*.json
+*service-account*.json
+*.pem
+*.key
+*.p12
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+/files/
