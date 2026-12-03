@@ -1,9 +1,0 @@
-rules_version = '2';
-service firebase.storage {
-  match /b/{bucket}/o {
-    // Backups use a separate private Cloud Storage bucket and server IAM.
-    match /{allPaths=**} {
-      allow read, write: if false;
-    }
-  }
-}

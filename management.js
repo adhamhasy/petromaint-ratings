@@ -6,7 +6,7 @@
     Chart.defaults.elements.bar.borderRadius = 6;
   }
   let lang = 'ar';
-  let isHrLoggedIn = false;
+  let isManagementLoggedIn = false;
   let yearBarChart, yearTrendChart;
   let monthlyChartInstances = [];
   let storeCache = { employees: [], ratings: [] };
@@ -27,45 +27,45 @@
     return '-';
   }
 
-  async function hrLogin() {
-    const u = document.getElementById('hrUserInput').value.trim();
-    const p = document.getElementById('hrPassInput').value;
-    const r = await hrShield.attempt(async remember => FirebaseData.loginHr(u, p, remember));
+  async function managementLogin() {
+    const u = document.getElementById('managementUserInput').value.trim();
+    const p = document.getElementById('managementPassInput').value;
+    const r = await managementShield.attempt(async remember => FirebaseData.loginManagement(u, p, remember));
     if (!r.ok) return;
     storeCache = r.value;
-    hrEnter();
+    managementEnter();
   }
 
   // same path for a fresh login and for a remembered device on page load
-  function hrEnter() {
-    isHrLoggedIn = true;
-    document.body.classList.add('hr-in');
-    document.getElementById('hrUserInput').value = '';
-    document.getElementById('hrPassInput').value = '';
-    document.getElementById('hrLoginView').style.display = 'none';
-    document.getElementById('hrDashboardView').style.display = 'block';
+  function managementEnter() {
+    isManagementLoggedIn = true;
+    document.body.classList.add('management-in');
+    document.getElementById('managementUserInput').value = '';
+    document.getElementById('managementPassInput').value = '';
+    document.getElementById('managementLoginView').style.display = 'none';
+    document.getElementById('managementDashboardView').style.display = 'block';
     document.getElementById('exportBtn').style.display = 'inline-block';
     document.getElementById('clearAllBtn').style.display = 'inline-block';
-    document.getElementById('hrLogoutBtn').style.display = 'inline-block';
+    document.getElementById('managementLogoutBtn').style.display = 'inline-block';
     renderDashboard();
   }
 
-  async function hrLogout() {
+  async function managementLogout() {
     try {
       await FirebaseData.logout();
     } catch (error) {
-      document.getElementById('hrLoginError').textContent = lang === 'ar'
+      document.getElementById('managementLoginError').textContent = lang === 'ar'
         ? 'تعذر تسجيل الخروج من الخدمة. حاول مرة أخرى.'
         : 'Could not sign out. Please try again.';
       return;
     }
-    document.body.classList.remove('hr-in');
-    isHrLoggedIn = false;
-    document.getElementById('hrDashboardView').style.display = 'none';
-    document.getElementById('hrLoginView').style.display = 'block';
+    document.body.classList.remove('management-in');
+    isManagementLoggedIn = false;
+    document.getElementById('managementDashboardView').style.display = 'none';
+    document.getElementById('managementLoginView').style.display = 'block';
     document.getElementById('exportBtn').style.display = 'none';
     document.getElementById('clearAllBtn').style.display = 'none';
-    document.getElementById('hrLogoutBtn').style.display = 'none';
+    document.getElementById('managementLogoutBtn').style.display = 'none';
   }
 
   async function addEmployee() {
@@ -96,7 +96,7 @@
         username,
         password
       });
-      storeCache = await FirebaseData.call('getHrSnapshot');
+      storeCache = await FirebaseData.call('getManagementSnapshot');
     } catch (error) {
       errEl.textContent = error.code === 'functions/already-exists'
         ? (lang === 'ar' ? 'اسم المستخدم مستخدم بالفعل.' : 'Username already exists.')
@@ -114,7 +114,7 @@
   async function deleteEmployee(empId) {
     try {
       await FirebaseData.call('deleteEmployee', { employeeId: empId });
-      storeCache = await FirebaseData.call('getHrSnapshot');
+      storeCache = await FirebaseData.call('getManagementSnapshot');
     } catch (error) {
       window.alert(lang === 'ar' ? 'تعذر حذف الموظف. حاول مرة أخرى.' : 'Could not delete the employee. Please try again.');
       return;
@@ -129,7 +129,7 @@
 
     try {
       await FirebaseData.call('resetVote', { raterId, monthIndex });
-      storeCache = await FirebaseData.call('getHrSnapshot');
+      storeCache = await FirebaseData.call('getManagementSnapshot');
     } catch (error) {
       window.alert(lang === 'ar' ? 'تعذر إعادة ضبط التصويت. حاول مرة أخرى.' : 'Could not reset the vote. Please try again.');
       return;
@@ -204,7 +204,7 @@
 
   // redraws everything: tiles, tables and charts
   function renderDashboard() {
-    if (!isHrLoggedIn) return;
+    if (!isManagementLoggedIn) return;
     const store = loadStore();
     populateSelects(store.employees);
     renderStats(store);
@@ -220,7 +220,7 @@
     }));
 
     // accounts table + the summary numbers per person
-    const tbody = document.getElementById('hrTableBody');
+    const tbody = document.getElementById('managementTableBody');
     tbody.innerHTML = '';
     rowsWithStats.forEach(({ emp, stats }) => {
       const grade = getGradeLabel(stats.overall);
@@ -345,7 +345,7 @@
     document.getElementById('statsRow').innerHTML = [n, r.length, avg, voters + ' / ' + n].map((v, i) => `<div class="stat"><b>${v}</b><span>${L[i]}</span></div>`).join('');
   }
 
-  async function changeHrPassword() {
+  async function changeManagementPassword() {
     const msg = document.getElementById('pwMsg');
     const o = document.getElementById('pwOld').value, n = document.getElementById('pwNew').value, n2 = document.getElementById('pwNew2').value;
     const say = (ar, en, ok) => { msg.style.color = ok ? '#15803D' : ''; msg.textContent = lang === 'ar' ? ar : en; };
@@ -401,7 +401,7 @@
     if (!confirmed) return;
     try {
       await FirebaseData.call('clearAllData');
-      storeCache = await FirebaseData.call('getHrSnapshot');
+      storeCache = await FirebaseData.call('getManagementSnapshot');
     } catch (error) {
       window.alert(lang === 'ar' ? 'تعذر مسح البيانات. حاول مرة أخرى.' : 'Could not clear the data. Please try again.');
       return;
@@ -413,13 +413,13 @@
     lang = lang === 'ar' ? 'en' : 'ar';
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-    document.getElementById('hrLangBtn').textContent = lang === 'ar' ? 'English' : 'العربية';
-    document.getElementById('hrTitle').textContent = lang === 'ar' ? 'بتـرومنت HR | لوحة التقييم والبيانات' : 'Petromaint HR | Rating & Data Dashboard';
-    document.getElementById('hrLoginHeading').textContent = lang === 'ar' ? 'تسجيل دخول الموارد البشرية (HR)' : 'HR Admin Sign In';
-    document.getElementById('hrUserLabel').textContent = lang === 'ar' ? 'اسم مستخدم HR' : 'HR Username';
-    document.getElementById('hrPassLabel').textContent = lang === 'ar' ? 'كلمة مرور HR' : 'HR Password';
-    document.getElementById('hrLoginBtn').textContent = lang === 'ar' ? 'دخول' : 'Sign In';
-    document.getElementById('hrLogoutBtn').textContent = lang === 'ar' ? 'تسجيل خروج' : 'Logout';
+    document.getElementById('managementLangBtn').textContent = lang === 'ar' ? 'English' : 'العربية';
+    document.getElementById('managementTitle').textContent = lang === 'ar' ? 'بتـرومنت | لوحة الإدارة والتقارير' : 'Petromaint Management | Ratings & Reports';
+    document.getElementById('managementLoginHeading').textContent = lang === 'ar' ? 'تسجيل دخول الإدارة' : 'Management Sign In';
+    document.getElementById('managementUserLabel').textContent = lang === 'ar' ? 'اسم مستخدم الإدارة' : 'Management Username';
+    document.getElementById('managementPassLabel').textContent = lang === 'ar' ? 'كلمة مرور الإدارة' : 'Management Password';
+    document.getElementById('managementLoginBtn').textContent = lang === 'ar' ? 'دخول' : 'Sign In';
+    document.getElementById('managementLogoutBtn').textContent = lang === 'ar' ? 'تسجيل خروج' : 'Logout';
     document.getElementById('exportBtn').textContent = lang === 'ar' ? 'تصدير JSON' : 'Export JSON';
     document.getElementById('clearAllBtn').textContent = lang === 'ar' ? 'مسح البيانات' : 'Clear Data';
     document.getElementById('addEmpTitle').textContent = lang === 'ar' ? 'إنشاء حساب موظف جديد' : 'Create Employee Account';
@@ -444,18 +444,18 @@
     document.getElementById('thAvg').textContent = lang === 'ar' ? 'متوسط السنة' : 'Yearly Avg';
     document.getElementById('thGrade').textContent = lang === 'ar' ? 'التقدير' : 'Grade';
     document.getElementById('thAction').textContent = lang === 'ar' ? 'حذف' : 'Delete';
-    if (isHrLoggedIn) renderDashboard();
+    if (isManagementLoggedIn) renderDashboard();
   }
-  const hrShield = PMShield.mount({ box: '#hrLoginView', btn: '#hrLoginBtn', fields: ['#hrUserInput', '#hrPassInput'], err: '#hrLoginError' });
+  const managementShield = PMShield.mount({ box: '#managementLoginView', btn: '#managementLoginBtn', fields: ['#managementUserInput', '#managementPassInput'], err: '#managementLoginError' });
   (async function restore() {
     try {
-      const snapshot = await FirebaseData.restore('hr');
+      const snapshot = await FirebaseData.restore('management');
       if (snapshot) {
         storeCache = snapshot;
-        hrEnter();
+        managementEnter();
       }
     } catch (error) {
-      document.getElementById('hrLoginError').textContent = lang === 'ar'
+      document.getElementById('managementLoginError').textContent = lang === 'ar'
         ? 'تعذر الاتصال بالخدمة. تحقق من إعداد Firebase ثم حاول مرة أخرى.'
         : 'Unable to reach the service. Check the Firebase setup and try again.';
     }

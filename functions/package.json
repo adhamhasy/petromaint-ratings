@@ -6,16 +6,11 @@
   },
   "main": "index.js",
   "scripts": {
-    "check": "node --check index.js && node --check scripts/set-hr-claim.js"
+    "check": "node --check index.js && node --check scripts/set-management-claim.js"
   },
   "dependencies": {
-    "@google-cloud/firestore": "^9.4.1",
     "@google-cloud/storage": "^9.0.0",
     "firebase-admin": "^14.5.1",
     "firebase-functions": "^7.4.0"
-  },
-  "overrides": {
-    "@firebase/database-compat": "2.1.7",
-    "@firebase/database": "1.1.5"
   }
 }

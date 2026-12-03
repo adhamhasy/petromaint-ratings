@@ -55,15 +55,15 @@
     }
   }
 
-  async function loginHr(username, password, remember) {
+  async function loginManagement(username, password, remember) {
     const user = await signIn(username, password, remember);
     try {
       const token = await user.getIdTokenResult(true);
-      if (token.claims.hr !== true) {
+      if (token.claims.management !== true) {
         await auth.signOut();
         return null;
       }
-      return await call('getHrSnapshot');
+      return await call('getManagementSnapshot');
     } catch (error) {
       await auth.signOut();
       throw error;
@@ -76,11 +76,12 @@
     if (!user) return null;
     try {
       const token = await user.getIdTokenResult();
-      if ((role === 'hr' && token.claims.hr !== true) || (role === 'employee' && token.claims.hr === true)) {
+      if ((role === 'management' && token.claims.management !== true) ||
+          (role === 'employee' && token.claims.management === true)) {
         await auth.signOut();
         return null;
       }
-      return await call(role === 'hr' ? 'getHrSnapshot' : 'getEmployeeSnapshot');
+      return await call(role === 'management' ? 'getManagementSnapshot' : 'getEmployeeSnapshot');
     } catch (error) {
       await auth.signOut();
       throw error;
@@ -103,7 +104,7 @@
 
   window.FirebaseData = {
     loginEmployee: loginEmployee,
-    loginHr: loginHr,
+    loginManagement: loginManagement,
     restore: restore,
     logout: logout,
     changePassword: changePassword,

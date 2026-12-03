@@ -427,7 +427,7 @@
     }
   }
 
-  // tap the eye in the HR table to show / hide an employee password
+  // retained for compatibility with the legacy dashboard
   function reveal(b) {
     var c = b.previousElementSibling;
     c.textContent = c.textContent === '\u2022\u2022\u2022\u2022\u2022\u2022' ? c.dataset.s : '\u2022\u2022\u2022\u2022\u2022\u2022'

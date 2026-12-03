@@ -93,7 +93,7 @@ input:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgb
 .submit-btn { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); width: 100%; margin-top: 10px; padding: 15px; background: var(--red); font-size: 1.05rem; box-shadow: 0 8px 20px rgba(204,31,37,.35); }
 .status-msg { margin-top: 12px; text-align: center; font-weight: 700; color: var(--success); }
 
-/* hr dashboard */
+/* Management dashboard */
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
 .stat { padding: 14px 16px; background: #fff; border: 1px solid var(--border); border-inline-start: 5px solid var(--yellow); border-radius: var(--radius); box-shadow: var(--shadow); }
 .stat b { display: block; font-size: 1.7rem; line-height: 1.2; color: var(--navy); }
@@ -109,7 +109,7 @@ th { background: #f8fafc; color: var(--navy); }
 .pill { padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: .82rem; }
 .pill-3 { background: #dcfce7; color: #166534; } .pill-2 { background: #dbeafe; color: #1e40af; }
 .pill-1 { background: #fef3c7; color: #92400e; } .pill-none { background: #e2e8f0; color: #475569; }
-.pm-auth-only { display: none; } .hr-in .pm-auth-only { display: inline-block; }
+.pm-auth-only { display: none; } .management-in .pm-auth-only { display: inline-block; }
 .pm-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .pm-eye { margin-inline-start: 6px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
 

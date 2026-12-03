@@ -8,7 +8,7 @@
   <meta name="referrer" content="no-referrer" />
   <link rel="icon" href="logo.png" />
   <link rel="apple-touch-icon" href="logo.png" />
-  <title>Petromaint HR | لوحة تقارير نهاية العام</title>
+  <title>Petromaint Management | لوحة الإدارة والتقارير</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -27,34 +27,34 @@
 <header>
   <div class="brand">
     <span class="pm-tile" data-pm-logo></span>
-    <strong id="hrTitle">بتـرومنت HR | لوحة التقييم والبيانات</strong>
+    <strong id="managementTitle">بتـرومنت | لوحة الإدارة والتقارير</strong>
   </div>
   <div class="actions">
     <button class="btn pm-auth-only" onclick="window.print()" data-ar="طباعة" data-en="Print">طباعة</button>
     <button class="btn pm-auth-only" onclick="exportCsv()" data-ar="تصدير Excel" data-en="Export Excel">تصدير Excel</button>
     <button class="btn" id="exportBtn" onclick="exportJson()" style="display:none;">تصدير JSON</button>
     <button class="btn btn-danger" id="clearAllBtn" onclick="clearAllData()" style="display:none;">مسح البيانات</button>
-    <button class="btn" id="hrLogoutBtn" onclick="hrLogout()" style="display:none;">تسجيل خروج</button>
-    <button class="btn" id="hrLangBtn" onclick="toggleLang()">English</button>
+    <button class="btn" id="managementLogoutBtn" onclick="managementLogout()" style="display:none;">تسجيل خروج</button>
+    <button class="btn" id="managementLangBtn" onclick="toggleLang()">English</button>
   </div>
 </header>
 
 <div class="container wide">
-  <div id="hrLoginView" class="login-box">
-    <h2 id="hrLoginHeading">تسجيل دخول الموارد البشرية (HR)</h2>
+  <div id="managementLoginView" class="login-box">
+    <h2 id="managementLoginHeading">تسجيل دخول الإدارة</h2>
     <div class="field">
-      <label id="hrUserLabel" for="hrUserInput">اسم مستخدم HR</label>
-      <input type="text" id="hrUserInput" autocomplete="username" />
+      <label id="managementUserLabel" for="managementUserInput">اسم مستخدم الإدارة</label>
+      <input type="text" id="managementUserInput" autocomplete="username" />
     </div>
     <div class="field">
-      <label id="hrPassLabel" for="hrPassInput">كلمة مرور HR</label>
-      <input type="password" id="hrPassInput" autocomplete="current-password" />
+      <label id="managementPassLabel" for="managementPassInput">كلمة مرور الإدارة</label>
+      <input type="password" id="managementPassInput" autocomplete="current-password" />
     </div>
-    <button class="btn-primary" style="width:100%;" id="hrLoginBtn" onclick="hrLogin()">دخول</button>
-    <div class="error-text" id="hrLoginError"></div>
+    <button class="btn-primary" style="width:100%;" id="managementLoginBtn" onclick="managementLogin()">دخول</button>
+    <div class="error-text" id="managementLoginError"></div>
   </div>
 
-  <div id="hrDashboardView" style="display:none;">
+  <div id="managementDashboardView" style="display:none;">
     <div class="stats" id="statsRow"></div>
 
     <!-- add employee form -->
@@ -132,14 +132,14 @@
       </table>
     </div>
 
-    <!-- change HR password (this browser only) -->
+    <!-- change Management password -->
     <div class="card no-print" id="pwCard">
-      <h2 data-ar="تغيير كلمة مرور HR" data-en="Change HR password">تغيير كلمة مرور HR</h2>
+      <h2 data-ar="تغيير كلمة مرور الإدارة" data-en="Change Management password">تغيير كلمة مرور الإدارة</h2>
       <div class="add-form pw-form">
         <input type="password" id="pwOld" autocomplete="current-password" placeholder="كلمة المرور الحالية" data-ph-ar="كلمة المرور الحالية" data-ph-en="Current password" />
         <input type="password" id="pwNew" autocomplete="new-password" placeholder="كلمة المرور الجديدة (12 حرفاً على الأقل)" data-ph-ar="كلمة المرور الجديدة (12 حرفاً على الأقل)" data-ph-en="New password (12+ characters)" />
         <input type="password" id="pwNew2" autocomplete="new-password" placeholder="تأكيد كلمة المرور" data-ph-ar="تأكيد كلمة المرور" data-ph-en="Confirm new password" />
-        <button class="btn-primary" onclick="changeHrPassword()" data-ar="حفظ" data-en="Save">حفظ</button>
+        <button class="btn-primary" onclick="changeManagementPassword()" data-ar="حفظ" data-en="Save">حفظ</button>
       </div>
       <div class="error-text" id="pwMsg" role="status" style="text-align:start;"></div>
     </div>
@@ -159,12 +159,12 @@
             <th id="thAction">حذف</th>
           </tr>
         </thead>
-        <tbody id="hrTableBody"></tbody>
+        <tbody id="managementTableBody"></tbody>
       </table>
     </div>
   </div>
 </div>
 
-<script src="hr-dashboard.js?v=3"></script>
+<script src="management.js?v=4"></script>
 </body>
 </html>

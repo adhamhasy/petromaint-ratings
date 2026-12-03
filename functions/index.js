@@ -2,21 +2,26 @@
 
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
-const { FieldValue, getFirestore } = require('firebase-admin/firestore');
+const { getDatabase } = require('firebase-admin/database');
+const { Storage } = require('@google-cloud/storage');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { setGlobalOptions } = require('firebase-functions/v2');
-const { Storage } = require('@google-cloud/storage');
-const { v1 } = require('@google-cloud/firestore');
 
-initializeApp();
+const firebaseConfig = JSON.parse(process.env.FIREBASE_CONFIG || '{}');
+const projectId = process.env.GCLOUD_PROJECT || firebaseConfig.projectId;
+const databaseURL = process.env.DATABASE_URL || firebaseConfig.databaseURL;
+if (!databaseURL) throw new Error('Configure DATABASE_URL for the Firebase Realtime Database.');
+if (!projectId) throw new Error('Firebase project ID is unavailable to this Cloud Function.');
+
+initializeApp({ databaseURL });
 setGlobalOptions({ region: 'us-central1', maxInstances: 10 });
 
-const db = getFirestore();
+const db = getDatabase();
 const auth = getAuth();
 const storage = new Storage();
-const employees = db.collection('employees');
-const votes = db.collection('votes');
+const employees = db.ref('employees');
+const votes = db.ref('votes');
 const USERNAME_RE = /^[a-z0-9._-]{1,64}$/;
 const SCORE_VALUES = new Set([1, 2, 3]);
 
@@ -25,9 +30,11 @@ function requireUser(request) {
   return request.auth;
 }
 
-function requireHr(request) {
+function requireManagement(request) {
   const user = requireUser(request);
-  if (user.token.hr !== true) throw new HttpsError('permission-denied', 'HR access is required.');
+  if (user.token.management !== true) {
+    throw new HttpsError('permission-denied', 'Management access is required.');
+  }
   return user;
 }
 
@@ -48,68 +55,64 @@ function normalizeUsername(value) {
   return username;
 }
 
-function employeeView(snapshot, includeUsername = true) {
-  const data = snapshot.data();
-  const view = {
-    id: snapshot.id,
-    nameAr: data.nameAr,
-    nameEn: data.nameEn
-  };
-  if (includeUsername) view.username = data.username;
-  return view;
+function employeeView(uid, data, includeUsername = true) {
+  const employee = { id: uid, nameAr: data.nameAr, nameEn: data.nameEn };
+  if (includeUsername) employee.username = data.username;
+  return employee;
 }
 
-function dateView(value) {
-  return value && typeof value.toDate === 'function' ? value.toDate().toISOString() : null;
+function normalizeEmployees(employeeTree, includeUsername = true) {
+  return Object.entries(employeeTree || {}).map(([uid, data]) =>
+    employeeView(uid, data, includeUsername));
 }
 
-function flattenVote(snapshot) {
-  const vote = snapshot.data();
-  const createdAt = dateView(vote.createdAt);
-  return vote.entries.map(entry => ({
-    raterId: vote.raterId,
-    targetEmployeeId: entry.targetEmployeeId,
-    monthIndex: vote.monthIndex,
-    teamwork: entry.teamwork,
-    hardworking: entry.hardworking,
-    createdAt
-  }));
+function flattenVotes(voteTree) {
+  const flattened = [];
+  Object.entries(voteTree || {}).forEach(([raterId, months]) => {
+    Object.entries(months || {}).forEach(([month, vote]) => {
+      Object.entries(vote.entries || {}).forEach(([targetEmployeeId, entry]) => {
+        flattened.push({
+          raterId,
+          targetEmployeeId,
+          monthIndex: Number(month),
+          teamwork: entry.teamwork,
+          hardworking: entry.hardworking,
+          createdAt: vote.createdAt ? new Date(vote.createdAt).toISOString() : null
+        });
+      });
+    });
+  });
+  return flattened;
 }
 
-function voteId(uid, monthIndex) {
-  return `${uid}_${monthIndex}`;
-}
-
-async function getEmployeeSnapshot(request) {
+exports.getEmployeeSnapshot = onCall(async request => {
   const user = requireUser(request);
-  const profileDoc = await employees.doc(user.uid).get();
-  if (!profileDoc.exists) throw new HttpsError('permission-denied', 'No employee account is linked to this login.');
-
-  const [employeeDocs, voteDocs] = await Promise.all([
+  const [employeeSnapshot, voteSnapshot] = await Promise.all([
     employees.get(),
-    Promise.all(Array.from({ length: 12 }, (_, monthIndex) => votes.doc(voteId(user.uid, monthIndex)).get()))
+    votes.child(user.uid).get()
   ]);
-  return {
-    profile: employeeView(profileDoc, false),
-    employees: employeeDocs.docs.map(doc => employeeView(doc, false)),
-    ratings: voteDocs.filter(doc => doc.exists).flatMap(flattenVote)
-  };
-}
+  const employeeTree = employeeSnapshot.val() || {};
+  const profile = employeeTree[user.uid];
+  if (!profile) throw new HttpsError('permission-denied', 'No employee account is linked to this login.');
 
-async function getHrSnapshot(request) {
-  requireHr(request);
-  const [employeeDocs, voteDocs] = await Promise.all([employees.get(), votes.get()]);
   return {
-    employees: employeeDocs.docs.map(employeeView),
-    ratings: voteDocs.docs.flatMap(flattenVote)
+    profile: employeeView(user.uid, profile, false),
+    employees: normalizeEmployees(employeeTree, false),
+    ratings: flattenVotes({ [user.uid]: voteSnapshot.val() || {} })
   };
-}
+});
 
-exports.getEmployeeSnapshot = onCall(getEmployeeSnapshot);
-exports.getHrSnapshot = onCall(getHrSnapshot);
+exports.getManagementSnapshot = onCall(async request => {
+  requireManagement(request);
+  const [employeeSnapshot, voteSnapshot] = await Promise.all([employees.get(), votes.get()]);
+  return {
+    employees: normalizeEmployees(employeeSnapshot.val()),
+    ratings: flattenVotes(voteSnapshot.val())
+  };
+});
 
 exports.createEmployee = onCall(async request => {
-  requireHr(request);
+  requireManagement(request);
   const username = normalizeUsername(request.data.username);
   const nameAr = cleanText(request.data.nameAr || request.data.nameEn, 'Employee name', 120);
   const nameEn = cleanText(request.data.nameEn || request.data.nameAr, 'Employee name', 120);
@@ -118,7 +121,7 @@ exports.createEmployee = onCall(async request => {
     throw new HttpsError('invalid-argument', 'Password must be between 12 and 128 characters.');
   }
 
-  const email = `${username}@${process.env.GCLOUD_PROJECT}.firebaseapp.com`;
+  const email = `${username}@${projectId}.firebaseapp.com`;
   let user;
   try {
     user = await auth.createUser({ email, password, displayName: nameEn });
@@ -130,11 +133,11 @@ exports.createEmployee = onCall(async request => {
   }
 
   try {
-    await employees.doc(user.uid).create({
+    await employees.child(user.uid).set({
       username,
       nameAr,
       nameEn,
-      createdAt: FieldValue.serverTimestamp()
+      createdAt: Date.now()
     });
   } catch (error) {
     try {
@@ -149,117 +152,142 @@ exports.createEmployee = onCall(async request => {
 
 exports.submitRatings = onCall(async request => {
   const user = requireUser(request);
-  if (user.token.hr === true) throw new HttpsError('permission-denied', 'HR accounts cannot submit employee ratings.');
+  if (user.token.management === true) {
+    throw new HttpsError('permission-denied', 'Management accounts cannot submit employee ratings.');
+  }
   const monthIndex = request.data.monthIndex;
   const entries = request.data.entries;
   if (!Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11 || !Array.isArray(entries)) {
     throw new HttpsError('invalid-argument', 'A valid month and ratings list are required.');
   }
-  const [profile, employeeDocs] = await Promise.all([employees.doc(user.uid).get(), employees.get()]);
-  if (!profile.exists) throw new HttpsError('permission-denied', 'Employee account is required.');
 
-  const peers = employeeDocs.docs.filter(doc => doc.id !== user.uid);
-  if (entries.length !== peers.length) {
+  const [profile, employeeSnapshot] = await Promise.all([
+    employees.child(user.uid).get(),
+    employees.get()
+  ]);
+  if (!profile.exists()) throw new HttpsError('permission-denied', 'Employee account is required.');
+
+  const peerIds = new Set(Object.keys(employeeSnapshot.val() || {}).filter(uid => uid !== user.uid));
+  if (entries.length !== peerIds.size) {
     throw new HttpsError('invalid-argument', 'Submit one rating for every coworker.');
   }
-  const peerIds = new Set(peers.map(doc => doc.id));
-  const submittedIds = new Set();
-  const normalizedEntries = entries.map(entry => {
-    if (!entry || !peerIds.has(entry.targetEmployeeId) || submittedIds.has(entry.targetEmployeeId)) {
+  const normalizedEntries = {};
+  entries.forEach(entry => {
+    if (!entry || !peerIds.has(entry.targetEmployeeId) ||
+        Object.hasOwn(normalizedEntries, entry.targetEmployeeId)) {
       throw new HttpsError('invalid-argument', 'Ratings must contain each coworker exactly once.');
     }
     if (!SCORE_VALUES.has(entry.teamwork) || !SCORE_VALUES.has(entry.hardworking)) {
       throw new HttpsError('invalid-argument', 'Each rating must be between 1 and 3.');
     }
-    submittedIds.add(entry.targetEmployeeId);
-    return {
-      targetEmployeeId: entry.targetEmployeeId,
+    normalizedEntries[entry.targetEmployeeId] = {
       teamwork: entry.teamwork,
       hardworking: entry.hardworking
     };
   });
-  if (submittedIds.size !== peerIds.size) {
-    throw new HttpsError('invalid-argument', 'Submit one rating for every coworker.');
-  }
 
-  const ref = votes.doc(voteId(user.uid, monthIndex));
-  await db.runTransaction(async transaction => {
-    const existing = await transaction.get(ref);
-    if (existing.exists) throw new HttpsError('already-exists', 'A vote has already been submitted for this month.');
-    transaction.create(ref, {
-      raterId: user.uid,
-      monthIndex,
-      entries: normalizedEntries,
-      createdAt: FieldValue.serverTimestamp()
-    });
-  });
+  const voteRef = votes.child(`${user.uid}/${monthIndex}`);
+  const result = await voteRef.transaction(current => current === null ? {
+    entries: normalizedEntries,
+    createdAt: Date.now()
+  } : undefined);
+  if (!result.committed) {
+    throw new HttpsError('already-exists', 'A vote has already been submitted for this month.');
+  }
   return { submitted: true };
 });
 
 exports.resetVote = onCall(async request => {
-  requireHr(request);
+  requireManagement(request);
   const raterId = cleanText(request.data.raterId, 'Employee', 128);
   const monthIndex = request.data.monthIndex;
   if (!Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11) {
     throw new HttpsError('invalid-argument', 'A valid month is required.');
   }
-  const employee = await employees.doc(raterId).get();
-  if (!employee.exists) throw new HttpsError('not-found', 'Employee was not found.');
-  await votes.doc(voteId(raterId, monthIndex)).delete();
+  const employee = await employees.child(raterId).get();
+  if (!employee.exists()) throw new HttpsError('not-found', 'Employee was not found.');
+  await votes.child(`${raterId}/${monthIndex}`).remove();
   return { reset: true };
 });
 
-async function commitInChunks(refs, makeOperation) {
-  for (let offset = 0; offset < refs.length; offset += 400) {
-    const batch = db.batch();
-    refs.slice(offset, offset + 400).forEach(ref => makeOperation(batch, ref));
-    await batch.commit();
-  }
+async function removeEmployeeData(employeeId) {
+  const [employeeSnapshot, voteSnapshot] = await Promise.all([
+    employees.child(employeeId).get(),
+    votes.get()
+  ]);
+  if (!employeeSnapshot.exists()) throw new HttpsError('not-found', 'Employee was not found.');
+
+  const updates = { [`employees/${employeeId}`]: null };
+  Object.entries(voteSnapshot.val() || {}).forEach(([raterId, months]) => {
+    if (raterId === employeeId) {
+      updates[`votes/${raterId}`] = null;
+      return;
+    }
+    Object.entries(months || {}).forEach(([month, vote]) => {
+      if (!vote.entries || !Object.hasOwn(vote.entries, employeeId)) return;
+      const entriesAfterDelete = { ...vote.entries };
+      delete entriesAfterDelete[employeeId];
+      if (Object.keys(entriesAfterDelete).length === 0) {
+        updates[`votes/${raterId}/${month}`] = null;
+      } else {
+        updates[`votes/${raterId}/${month}/entries`] = entriesAfterDelete;
+      }
+    });
+  });
+  await db.ref('/').update(updates);
+  await auth.deleteUser(employeeId);
 }
 
 exports.deleteEmployee = onCall(async request => {
-  requireHr(request);
+  requireManagement(request);
   const employeeId = cleanText(request.data.employeeId, 'Employee', 128);
   if (employeeId === request.auth.uid) {
-    throw new HttpsError('failed-precondition', 'The signed-in HR account cannot be deleted here.');
+    throw new HttpsError('failed-precondition', 'The signed-in Management account cannot be deleted here.');
   }
-  const profileRef = employees.doc(employeeId);
-  const profile = await profileRef.get();
-  if (!profile.exists) throw new HttpsError('not-found', 'Employee was not found.');
-
-  const voteDocs = await votes.get();
-  const changedVotes = [];
-  voteDocs.docs.forEach(doc => {
-    const vote = doc.data();
-    if (vote.raterId === employeeId) {
-      changedVotes.push({ ref: doc.ref, delete: true });
-    } else if (vote.entries.some(entry => entry.targetEmployeeId === employeeId)) {
-      const entries = vote.entries.filter(entry => entry.targetEmployeeId !== employeeId);
-      changedVotes.push({ ref: doc.ref, delete: entries.length === 0, entries });
-    }
-  });
-  await commitInChunks(changedVotes, (batch, item) => {
-    if (item.delete) batch.delete(item.ref);
-    else batch.update(item.ref, { entries: item.entries });
-  });
-  await profileRef.delete();
-  await auth.deleteUser(employeeId);
+  await removeEmployeeData(employeeId);
   return { deleted: true };
 });
 
 exports.clearAllData = onCall(async request => {
-  requireHr(request);
-  const [employeeDocs, voteDocs] = await Promise.all([employees.get(), votes.get()]);
-  await commitInChunks(employeeDocs.docs.map(doc => doc.ref), (batch, ref) => batch.delete(ref));
-  await commitInChunks(voteDocs.docs.map(doc => doc.ref), (batch, ref) => batch.delete(ref));
-  const employeeIds = employeeDocs.docs.map(doc => doc.id).filter(uid => uid !== request.auth.uid);
+  requireManagement(request);
+  const [employeeSnapshot, authUsers] = await Promise.all([
+    employees.get(),
+    (async () => {
+      const users = [];
+      let pageToken;
+      do {
+        const page = await auth.listUsers(1000, pageToken);
+        users.push(...page.users);
+        pageToken = page.pageToken;
+      } while (pageToken);
+      return users;
+    })()
+  ]);
+
+  const employeeTree = employeeSnapshot.val() || {};
+  const managementIds = new Set(authUsers
+    .filter(user => user.customClaims && user.customClaims.management === true)
+    .map(user => user.uid));
+  const retainedManagement = {};
+  Object.keys(employeeTree).filter(uid => managementIds.has(uid))
+    .forEach(uid => { retainedManagement[uid] = employeeTree[uid]; });
+  const updates = { employees: Object.keys(retainedManagement).length ? retainedManagement : null, votes: null };
+  await db.ref('/').update(updates);
+
+  const employeeIds = authUsers
+    .filter(user => !managementIds.has(user.uid) && employeeTree[user.uid])
+    .map(user => user.uid);
   for (let offset = 0; offset < employeeIds.length; offset += 1000) {
-    await auth.deleteUsers(employeeIds.slice(offset, offset + 1000));
+    const result = await auth.deleteUsers(employeeIds.slice(offset, offset + 1000));
+    if (result.failureCount) {
+      console.error('Some employee Authentication accounts could not be deleted.', result.errors);
+      throw new HttpsError('internal', 'Data was cleared, but some employee accounts need manual cleanup.');
+    }
   }
   return { cleared: true };
 });
 
-exports.dailyFirestoreBackup = onSchedule({
+exports.dailyRealtimeDatabaseBackup = onSchedule({
   schedule: 'every day 02:00',
   timeZone: 'UTC',
   retryCount: 3,
@@ -267,18 +295,15 @@ exports.dailyFirestoreBackup = onSchedule({
   memory: '1GiB'
 }, async () => {
   const bucketName = process.env.BACKUP_BUCKET;
-  const projectId = process.env.GCLOUD_PROJECT;
-  if (!bucketName || !projectId) {
-    throw new Error('BACKUP_BUCKET and GCLOUD_PROJECT must be configured for scheduled backups.');
-  }
+  if (!bucketName) throw new Error('BACKUP_BUCKET must be configured for scheduled backups.');
+
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const prefix = `gs://${bucketName}/firestore/${timestamp}`;
-  const adminClient = new v1.FirestoreAdminClient();
-  const [operation] = await adminClient.exportDocuments({
-    name: `projects/${projectId}/databases/(default)`,
-    outputUriPrefix: prefix
-  });
-  await operation.promise();
+  const prefix = `realtime-database/${timestamp}`;
+  const databaseSnapshot = await db.ref('/').get();
+  await storage.bucket(bucketName).file(`${prefix}/database.json`).save(
+    JSON.stringify(databaseSnapshot.val() || {}),
+    { gzip: true, contentType: 'application/json', resumable: false, metadata: { cacheControl: 'no-store' } }
+  );
 
   const authInventory = [];
   let pageToken;
@@ -297,9 +322,9 @@ exports.dailyFirestoreBackup = onSchedule({
     pageToken = page.pageToken;
   } while (pageToken);
 
-  await storage.bucket(bucketName).file(`auth-inventory/${timestamp}.json`).save(
+  await storage.bucket(bucketName).file(`${prefix}/auth-inventory.json`).save(
     JSON.stringify(authInventory),
-    { contentType: 'application/json', resumable: false, metadata: { cacheControl: 'no-store' } }
+    { gzip: true, contentType: 'application/json', resumable: false, metadata: { cacheControl: 'no-store' } }
   );
-  console.log(`Completed Firestore export and Auth inventory at ${prefix}.`);
+  console.log(`Completed Realtime Database export and Auth inventory at gs://${bucketName}/${prefix}.`);
 });

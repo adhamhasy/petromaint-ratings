@@ -23,8 +23,9 @@ jobs:
       - name: Prepare site
         run: |
           mkdir _site
-          cp index.html hr-dashboard.html index.js hr-dashboard.js shield.js \
+          cp index.html management.html index.js management.js shield.js \
             firebase-client.js firebase-config.js style.css logo.png _site/
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=management.html"><link rel="canonical" href="management.html"><title>Management</title>' > _site/hr-dashboard.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
