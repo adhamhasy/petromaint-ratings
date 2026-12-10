@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('crypto');
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getDatabase } = require('firebase-admin/database');
@@ -22,10 +23,14 @@ const db = getDatabase();
 const auth = getAuth();
 const storage = new Storage();
 const employees = db.ref('employees');
+const names = db.ref('names');
+const managerRef = db.ref('manager');
+const managerLockRef = db.ref('managerLock');
 const votes = db.ref('votes');
 const turnstileSecret = defineSecret('TURNSTILE_SECRET_KEY');
 const USERNAME_RE = /^[a-z0-9._-]{1,64}$/;
 const SCORE_VALUES = new Set([1, 2, 3]);
+const MAX_NAMES = 5000;
 
 function requireUser(request) {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in is required.');
@@ -68,14 +73,49 @@ function normalizeEmployees(employeeTree, includeUsername = true) {
     employeeView(uid, data, includeUsername));
 }
 
-function flattenVotes(voteTree) {
+// the names workers rate, in the same order as the txt file
+function normalizeNames(nameTree) {
+  return Object.entries(nameTree || {})
+    .map(([id, data]) => ({ id, nameAr: data.nameAr, nameEn: data.nameEn, order: data.order || 0 }))
+    .sort((a, b) => a.order - b.order);
+}
+
+// one line of the txt -> a name. "Arabic | English" or just a single name.
+// blank lines and lines starting with # are skipped, repeats are dropped
+function parseNameLines(lines) {
+  if (!Array.isArray(lines)) throw new HttpsError('invalid-argument', 'A list of names is required.');
+  const result = {};
+  let order = 0;
+  lines.forEach(raw => {
+    if (typeof raw !== 'string') return;
+    const line = raw.replace(/^\uFEFF/, '').trim();
+    if (!line || line.startsWith('#')) return;
+    const parts = line.split('|').map(part => part.trim().replace(/\s+/g, ' '));
+    const nameAr = parts[0] || parts[1];
+    const nameEn = parts[1] || parts[0];
+    if (!nameAr || nameAr.length > 120 || nameEn.length > 120) {
+      throw new HttpsError('invalid-argument', `Name is too long or empty: ${line.slice(0, 40)}`);
+    }
+    // the id comes from the text, so uploading the same list again keeps the old votes attached
+    const id = crypto.createHash('sha1').update(`${nameAr}|${nameEn}`.toLowerCase()).digest('hex').slice(0, 16);
+    if (result[id]) return;
+    result[id] = { nameAr, nameEn, order: order++ };
+  });
+  if (order === 0) throw new HttpsError('invalid-argument', 'The file has no names in it.');
+  if (order > MAX_NAMES) throw new HttpsError('invalid-argument', `Too many names (max ${MAX_NAMES}).`);
+  return result;
+}
+
+// votes that point at a name that is no longer in the list are ignored
+function flattenVotes(voteTree, nameIds) {
   const flattened = [];
   Object.entries(voteTree || {}).forEach(([raterId, months]) => {
     Object.entries(months || {}).forEach(([month, vote]) => {
-      Object.entries(vote.entries || {}).forEach(([targetEmployeeId, entry]) => {
+      Object.entries(vote.entries || {}).forEach(([targetId, entry]) => {
+        if (nameIds && !nameIds.has(targetId)) return;
         flattened.push({
           raterId,
-          targetEmployeeId,
+          targetId,
           monthIndex: Number(month),
           teamwork: entry.teamwork,
           hardworking: entry.hardworking,
@@ -86,6 +126,86 @@ function flattenVotes(voteTree) {
   });
   return flattened;
 }
+
+// ---- manager account: lives in the Realtime Database, not in Firebase Auth ----
+// only a salted scrypt hash is stored, never the password itself
+const DEFAULT_MANAGER = { username: 'he', password: 'he' };
+const MANAGER_UID = 'manager';
+const MAX_MANAGER_FAILS = 5;
+const MANAGER_LOCK_MS = 15 * 60 * 1000;
+
+function hashPassword(password, saltHex) {
+  const salt = saltHex ? Buffer.from(saltHex, 'hex') : crypto.randomBytes(16);
+  const hash = crypto.scryptSync(password, salt, 64);
+  return { salt: salt.toString('hex'), hash: hash.toString('hex') };
+}
+
+function passwordMatches(password, record) {
+  const test = Buffer.from(hashPassword(password, record.salt).hash, 'hex');
+  return crypto.timingSafeEqual(test, Buffer.from(record.hash, 'hex'));
+}
+
+// first run: nothing in the database yet, so create the default he / he account
+async function loadManager() {
+  const snapshot = await managerRef.get();
+  if (snapshot.exists()) return snapshot.val();
+  const record = {
+    username: DEFAULT_MANAGER.username,
+    ...hashPassword(DEFAULT_MANAGER.password),
+    mustChange: true,
+    updatedAt: Date.now()
+  };
+  await managerRef.set(record);
+  return record;
+}
+
+exports.managerLogin = onCall(async request => {
+  const username = String(request.data.username || '').trim().toLowerCase();
+  const password = typeof request.data.password === 'string' ? request.data.password : '';
+  if (!username || !password || password.length > 128) return { ok: false };
+
+  const lock = (await managerLockRef.get()).val() || {};
+  if (lock.until && lock.until > Date.now()) return { ok: false, locked: true };
+
+  const manager = await loadManager();
+  // run the hash either way so a wrong username takes as long as a wrong password
+  const passwordOk = passwordMatches(password, manager);
+  if (!(passwordOk && username === manager.username)) {
+    const fails = (lock.until && lock.until <= Date.now() ? 0 : lock.fails || 0) + 1;
+    await managerLockRef.set(fails >= MAX_MANAGER_FAILS
+      ? { fails: 0, until: Date.now() + MANAGER_LOCK_MS }
+      : { fails });
+    return { ok: false };
+  }
+  await managerLockRef.remove();
+  const token = await auth.createCustomToken(MANAGER_UID, { management: true });
+  return { ok: true, token };
+});
+
+exports.changeManagerCredentials = onCall(async request => {
+  requireManagement(request);
+  const currentPassword = typeof request.data.currentPassword === 'string' ? request.data.currentPassword : '';
+  const manager = await loadManager();
+  if (!currentPassword || !passwordMatches(currentPassword, manager)) {
+    throw new HttpsError('permission-denied', 'The current password is incorrect.');
+  }
+  const username = request.data.username ? normalizeUsername(request.data.username) : manager.username;
+  let credentials = { salt: manager.salt, hash: manager.hash };
+  if (request.data.newPassword) {
+    const newPassword = request.data.newPassword;
+    if (typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
+      throw new HttpsError('invalid-argument', 'Password must be between 8 and 128 characters.');
+    }
+    credentials = hashPassword(newPassword);
+  }
+  await managerRef.set({
+    username,
+    ...credentials,
+    mustChange: false,
+    updatedAt: Date.now()
+  });
+  return { username };
+});
 
 exports.verifyTurnstile = onCall({ secrets: [turnstileSecret] }, async request => {
   const token = cleanText(request.data.token, 'Cloudflare token', 2048);
@@ -123,28 +243,60 @@ exports.verifyTurnstile = onCall({ secrets: [turnstileSecret] }, async request =
 
 exports.getEmployeeSnapshot = onCall(async request => {
   const user = requireUser(request);
-  const [employeeSnapshot, voteSnapshot] = await Promise.all([
+  const [employeeSnapshot, nameSnapshot, voteSnapshot] = await Promise.all([
     employees.get(),
+    names.get(),
     votes.child(user.uid).get()
   ]);
   const employeeTree = employeeSnapshot.val() || {};
   const profile = employeeTree[user.uid];
   if (!profile) throw new HttpsError('permission-denied', 'No employee account is linked to this login.');
 
+  const nameList = normalizeNames(nameSnapshot.val());
   return {
     profile: employeeView(user.uid, profile, false),
-    employees: normalizeEmployees(employeeTree, false),
-    ratings: flattenVotes({ [user.uid]: voteSnapshot.val() || {} })
+    names: nameList,
+    ratings: flattenVotes({ [user.uid]: voteSnapshot.val() || {} }, new Set(nameList.map(n => n.id)))
   };
 });
 
 exports.getManagementSnapshot = onCall(async request => {
   requireManagement(request);
-  const [employeeSnapshot, voteSnapshot] = await Promise.all([employees.get(), votes.get()]);
+  const [employeeSnapshot, nameSnapshot, voteSnapshot] = await Promise.all([employees.get(), names.get(), votes.get()]);
+  const nameList = normalizeNames(nameSnapshot.val());
+  const manager = await loadManager();
   return {
+    manager: { username: manager.username, mustChange: manager.mustChange === true },
     employees: normalizeEmployees(employeeSnapshot.val()),
-    ratings: flattenVotes(voteSnapshot.val())
+    names: nameList,
+    ratings: flattenVotes(voteSnapshot.val(), new Set(nameList.map(n => n.id)))
   };
+});
+
+// Management uploads the txt: replaces the whole list of names workers rate
+exports.setNames = onCall(async request => {
+  requireManagement(request);
+  const newNames = parseNameLines(request.data.lines);
+  const clearVotes = request.data.clearVotes === true;
+
+  const updates = { names: newNames };
+  if (clearVotes) {
+    updates.votes = null;
+  } else {
+    // names that were taken out of the list lose their votes too
+    const voteSnapshot = await votes.get();
+    Object.entries(voteSnapshot.val() || {}).forEach(([raterId, months]) => {
+      Object.entries(months || {}).forEach(([month, vote]) => {
+        Object.keys((vote && vote.entries) || {}).forEach(targetId => {
+          if (!Object.hasOwn(newNames, targetId)) {
+            updates[`votes/${raterId}/${month}/entries/${targetId}`] = null;
+          }
+        });
+      });
+    });
+  }
+  await db.ref('/').update(updates);
+  return { count: Object.keys(newNames).length };
 });
 
 exports.createEmployee = onCall(async request => {
@@ -197,26 +349,27 @@ exports.submitRatings = onCall(async request => {
     throw new HttpsError('invalid-argument', 'A valid month and ratings list are required.');
   }
 
-  const [profile, employeeSnapshot] = await Promise.all([
+  const [profile, nameSnapshot] = await Promise.all([
     employees.child(user.uid).get(),
-    employees.get()
+    names.get()
   ]);
   if (!profile.exists()) throw new HttpsError('permission-denied', 'Employee account is required.');
 
-  const peerIds = new Set(Object.keys(employeeSnapshot.val() || {}).filter(uid => uid !== user.uid));
-  if (entries.length !== peerIds.size) {
-    throw new HttpsError('invalid-argument', 'Submit one rating for every coworker.');
+  const nameIds = new Set(Object.keys(nameSnapshot.val() || {}));
+  if (nameIds.size === 0) throw new HttpsError('failed-precondition', 'There are no names to rate yet.');
+  if (entries.length !== nameIds.size) {
+    throw new HttpsError('invalid-argument', 'Submit one rating for every name.');
   }
   const normalizedEntries = {};
   entries.forEach(entry => {
-    if (!entry || !peerIds.has(entry.targetEmployeeId) ||
-        Object.hasOwn(normalizedEntries, entry.targetEmployeeId)) {
-      throw new HttpsError('invalid-argument', 'Ratings must contain each coworker exactly once.');
+    if (!entry || !nameIds.has(entry.targetId) ||
+        Object.hasOwn(normalizedEntries, entry.targetId)) {
+      throw new HttpsError('invalid-argument', 'Ratings must contain each name exactly once.');
     }
     if (!SCORE_VALUES.has(entry.teamwork) || !SCORE_VALUES.has(entry.hardworking)) {
       throw new HttpsError('invalid-argument', 'Each rating must be between 1 and 3.');
     }
-    normalizedEntries[entry.targetEmployeeId] = {
+    normalizedEntries[entry.targetId] = {
       teamwork: entry.teamwork,
       hardworking: entry.hardworking
     };
@@ -247,30 +400,10 @@ exports.resetVote = onCall(async request => {
 });
 
 async function removeEmployeeData(employeeId) {
-  const [employeeSnapshot, voteSnapshot] = await Promise.all([
-    employees.child(employeeId).get(),
-    votes.get()
-  ]);
+  const employeeSnapshot = await employees.child(employeeId).get();
   if (!employeeSnapshot.exists()) throw new HttpsError('not-found', 'Employee was not found.');
-
-  const updates = { [`employees/${employeeId}`]: null };
-  Object.entries(voteSnapshot.val() || {}).forEach(([raterId, months]) => {
-    if (raterId === employeeId) {
-      updates[`votes/${raterId}`] = null;
-      return;
-    }
-    Object.entries(months || {}).forEach(([month, vote]) => {
-      if (!vote.entries || !Object.hasOwn(vote.entries, employeeId)) return;
-      const entriesAfterDelete = { ...vote.entries };
-      delete entriesAfterDelete[employeeId];
-      if (Object.keys(entriesAfterDelete).length === 0) {
-        updates[`votes/${raterId}/${month}`] = null;
-      } else {
-        updates[`votes/${raterId}/${month}/entries`] = entriesAfterDelete;
-      }
-    });
-  });
-  await db.ref('/').update(updates);
+  // workers are not rated anymore, so only their own account and votes go
+  await db.ref('/').update({ [`employees/${employeeId}`]: null, [`votes/${employeeId}`]: null });
   await auth.deleteUser(employeeId);
 }
 
