@@ -9,7 +9,7 @@
   let isManagementLoggedIn = false;
   let yearBarChart, yearTrendChart;
   let monthlyChartInstances = [];
-  let storeCache = { employees: [], ratings: [] };
+  let storeCache = { employees: [], names: [], ratings: [] };
 
   function loadStore() {
     return storeCache;
@@ -48,6 +48,7 @@
     document.getElementById('exportBtn').style.display = 'inline-block';
     document.getElementById('clearAllBtn').style.display = 'inline-block';
     document.getElementById('managementLogoutBtn').style.display = 'inline-block';
+    showManagerInfo();
     renderDashboard();
   }
 
@@ -112,6 +113,35 @@
     renderDashboard();
   }
 
+  // reads the txt in the browser, the server checks it again before saving
+  async function uploadNames() {
+    const fileInput = document.getElementById('namesFile');
+    const msg = document.getElementById('namesMsg');
+    const say = (ar, en, ok) => { msg.style.color = ok ? '#15803D' : ''; msg.textContent = lang === 'ar' ? ar : en; };
+    const file = fileInput.files[0];
+    if (!file) return say('اختر ملف txt أولاً.', 'Choose a txt file first.');
+    if (file.size > 2 * 1024 * 1024) return say('الملف كبير جداً.', 'The file is too big.');
+    const lines = (await file.text()).split(/\r?\n/);
+    const clearVotes = document.getElementById('namesClearVotes').checked;
+    if (!window.confirm(lang === 'ar'
+      ? 'سيتم استبدال قائمة الأسماء الحالية بهذا الملف. هل تريد المتابعة؟'
+      : 'This replaces the current list of names with this file. Continue?')) return;
+    try {
+      const result = await FirebaseData.call('setNames', { lines, clearVotes });
+      storeCache = await FirebaseData.call('getManagementSnapshot');
+      fileInput.value = '';
+      say(`تم حفظ ${result.count} اسم.`, `Saved ${result.count} names.`, true);
+    } catch (error) {
+      return say(error.code === 'functions/invalid-argument'
+        ? 'الملف غير صالح: ' + error.message
+        : 'تعذر رفع الأسماء. حاول مرة أخرى.',
+        error.code === 'functions/invalid-argument'
+        ? 'Invalid file: ' + error.message
+        : 'Could not upload the names. Please try again.');
+    }
+    renderDashboard();
+  }
+
   async function deleteEmployee(empId) {
     try {
       await FirebaseData.call('deleteEmployee', { employeeId: empId });
@@ -139,7 +169,7 @@
   }
 
   function computeEmployeeStats(empId, ratings) {
-    const empRatings = ratings.filter(r => r.targetEmployeeId === empId);
+    const empRatings = ratings.filter(r => r.targetId === empId);
     const count = empRatings.length;
 
     if (count === 0) {
@@ -177,29 +207,22 @@
     return { text: lang === 'ar' ? 'جيد' : 'Good', cls: 'pill-1' };
   }
 
-  function populateSelects(employees) {
+  function populateSelects(employees, names) {
     const filterSelect = document.getElementById('employeeFilter');
     const prevFilter = filterSelect.value || 'ALL';
-    filterSelect.innerHTML = `<option value="ALL">${lang === 'ar' ? 'كل الموظفين' : 'All Employees'}</option>`;
+    filterSelect.innerHTML = `<option value="ALL">${lang === 'ar' ? 'كل الأسماء' : 'All Names'}</option>`;
 
     const resetSelect = document.getElementById('resetVoterSelect');
     const prevReset = resetSelect.value || '';
     resetSelect.innerHTML = '';
 
-    employees.forEach(emp => {
-      const label = getEmpName(emp);
-      const opt1 = document.createElement('option');
-      opt1.value = emp.id;
-      opt1.textContent = label;
-      filterSelect.appendChild(opt1);
+    // with a long list, build the options as one string instead of thousands of DOM calls
+    filterSelect.insertAdjacentHTML('beforeend', names.map(n =>
+      `<option value="${esc(n.id)}">${esc(getEmpName(n))}</option>`).join(''));
+    resetSelect.innerHTML = employees.map(emp =>
+      `<option value="${esc(emp.id)}">${esc(getEmpName(emp))}</option>`).join('');
 
-      const opt2 = document.createElement('option');
-      opt2.value = emp.id;
-      opt2.textContent = label;
-      resetSelect.appendChild(opt2);
-    });
-
-    filterSelect.value = employees.some(e => e.id === prevFilter) ? prevFilter : 'ALL';
+    filterSelect.value = names.some(e => e.id === prevFilter) ? prevFilter : 'ALL';
     if (employees.some(e => e.id === prevReset)) resetSelect.value = prevReset;
   }
 
@@ -207,36 +230,46 @@
   function renderDashboard() {
     if (!isManagementLoggedIn) return;
     const store = loadStore();
-    populateSelects(store.employees);
+    populateSelects(store.employees, store.names);
     renderStats(store);
 
     const selectedId = document.getElementById('employeeFilter').value;
     const filtered = selectedId === 'ALL'
-      ? store.employees
-      : store.employees.filter(e => e.id === selectedId);
+      ? store.names
+      : store.names.filter(e => e.id === selectedId);
 
     const rowsWithStats = filtered.map(emp => ({
       emp,
       stats: computeEmployeeStats(emp.id, store.ratings)
     }));
 
-    // accounts table + the summary numbers per person
+    // the names table: the numbers for every name in the txt
     const tbody = document.getElementById('managementTableBody');
-    tbody.innerHTML = '';
-    rowsWithStats.forEach(({ emp, stats }) => {
+    tbody.innerHTML = rowsWithStats.map(({ emp, stats }) => {
       const grade = getGradeLabel(stats.overall);
-      tbody.innerHTML += `
+      return `
         <tr>
           <td><strong>${esc(getEmpName(emp))}</strong></td>
-          <td><code>${esc(emp.username)}</code></td>
+          <td>${stats.count}</td>
           <td>${stats.teamwork !== null ? stats.teamwork.toFixed(2) + ' / 3' : '-'}</td>
           <td>${stats.hardworking !== null ? stats.hardworking.toFixed(2) + ' / 3' : '-'}</td>
           <td><strong>${stats.overall !== null ? stats.overall.toFixed(2) + ' / 3' : '-'}</strong></td>
           <td><span class="pill ${grade.cls}">${grade.text}</span></td>
-          <td><button class="btn-sm-del" onclick="deleteEmployee('${emp.id}')">${lang === 'ar' ? 'حذف' : 'Delete'}</button></td>
         </tr>
       `;
-    });
+    }).join('');
+
+    // the worker accounts (login only, nobody rates them anymore)
+    document.getElementById('accountsTableBody').innerHTML = store.employees.map(emp => `
+        <tr>
+          <td><strong>${esc(getEmpName(emp))}</strong></td>
+          <td><code>${esc(emp.username)}</code></td>
+          <td><button class="btn-sm-del" onclick="deleteEmployee('${esc(emp.id)}')">${lang === 'ar' ? 'حذف' : 'Delete'}</button></td>
+        </tr>
+      `).join('');
+    document.getElementById('namesCount').textContent = lang === 'ar'
+      ? `الأسماء الحالية: ${store.names.length}`
+      : `Names in the list: ${store.names.length}`;
 
     // the "who rated who" log
     const months = lang === 'ar'
@@ -248,11 +281,12 @@
 
     const visibleChoices = selectedId === 'ALL'
       ? store.ratings
-      : store.ratings.filter(r => r.targetEmployeeId === selectedId || r.raterId === selectedId);
+      : store.ratings.filter(r => r.targetId === selectedId || r.raterId === selectedId);
 
-    visibleChoices.forEach(r => {
+    const LOG_LIMIT = 500;
+    visibleChoices.slice(0, LOG_LIMIT).forEach(r => {
       const rater = store.employees.find(e => e.id === r.raterId);
-      const target = store.employees.find(e => e.id === r.targetEmployeeId);
+      const target = store.names.find(e => e.id === r.targetId);
       choicesBody.innerHTML += `
         <tr>
           <td>${months[r.monthIndex] || '-'}</td>
@@ -268,15 +302,17 @@
     if (yearBarChart) yearBarChart.destroy();
     if (yearTrendChart) yearTrendChart.destroy();
 
-    const labels = rowsWithStats.map(({ emp }) => getEmpName(emp));
+    // charts get unreadable past a few dozen names, so they show the first 30 (use the filter or the table for the rest)
+    const chartRows = rowsWithStats.slice(0, 30);
+    const labels = chartRows.map(({ emp }) => getEmpName(emp));
 
     yearBarChart = new Chart(document.getElementById('yearBarChart'), {
       type: 'bar',
       data: {
         labels,
         datasets: [
-          { label: lang === 'ar' ? 'العمل الجماعي' : 'Teamwork', data: rowsWithStats.map(x => x.stats.teamwork || 0), backgroundColor: '#2f65a1' },
-          { label: lang === 'ar' ? 'الاجتهاد' : 'Hardworking', data: rowsWithStats.map(x => x.stats.hardworking || 0), backgroundColor: '#cc1f25' }
+          { label: lang === 'ar' ? 'العمل الجماعي' : 'Teamwork', data: chartRows.map(x => x.stats.teamwork || 0), backgroundColor: '#2f65a1' },
+          { label: lang === 'ar' ? 'الاجتهاد' : 'Hardworking', data: chartRows.map(x => x.stats.hardworking || 0), backgroundColor: '#cc1f25' }
         ]
       },
       options: { scales: { y: { min: 0, max: 3 } } }
@@ -287,7 +323,7 @@
       type: 'line',
       data: {
         labels: months,
-        datasets: rowsWithStats.map(({ emp, stats }, idx) => ({
+        datasets: chartRows.map(({ emp, stats }, idx) => ({
           label: getEmpName(emp),
           data: stats.monthly,
           borderColor: palette[idx % palette.length],
@@ -311,8 +347,8 @@
       box.innerHTML = `<h3>${mLabel}</h3><canvas id="${canvasId}"></canvas>`;
       monthGrid.appendChild(box);
 
-      const mScores = rowsWithStats.map(({ emp }) => {
-        const list = store.ratings.filter(r => r.targetEmployeeId === emp.id && r.monthIndex === mIdx);
+      const mScores = chartRows.map(({ emp }) => {
+        const list = store.ratings.filter(r => r.targetId === emp.id && r.monthIndex === mIdx);
         if (list.length === 0) return 0;
         const avg = list.reduce((acc, item) => acc + ((item.teamwork + item.hardworking) / 2), 0) / list.length;
         return Number(avg.toFixed(2));
@@ -346,26 +382,48 @@
     document.getElementById('statsRow').innerHTML = [n, r.length, avg, voters + ' / ' + n].map((v, i) => `<div class="stat"><b>${v}</b><span>${L[i]}</span></div>`).join('');
   }
 
+  // username and/or password of the manager account, saved in the database by the server
   async function changeManagementPassword() {
     const msg = document.getElementById('pwMsg');
+    const user = document.getElementById('pwUser').value.trim();
     const o = document.getElementById('pwOld').value, n = document.getElementById('pwNew').value, n2 = document.getElementById('pwNew2').value;
     const say = (ar, en, ok) => { msg.style.color = ok ? '#15803D' : ''; msg.textContent = lang === 'ar' ? ar : en; };
-    if (n.length < 12) return say('كلمة المرور الجديدة قصيرة (12 حرفاً على الأقل).', 'New password is too short (12+ characters).');
+    if (!o) return say('أدخل كلمة المرور الحالية.', 'Enter the current password.');
+    if (n && n.length < 8) return say('كلمة المرور الجديدة قصيرة (8 أحرف على الأقل).', 'New password is too short (8+ characters).');
     if (n !== n2) return say('تأكيد كلمة المرور غير مطابق.', 'Passwords do not match.');
+    if (!n && !user) return say('اكتب اسم مستخدم جديداً أو كلمة مرور جديدة.', 'Enter a new username or a new password.');
     try {
-      await FirebaseData.changePassword(o, n);
+      const result = await FirebaseData.call('changeManagerCredentials', { currentPassword: o, username: user, newPassword: n });
+      storeCache.manager = { username: result.username, mustChange: false };
     } catch (error) {
       return say(
-        error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential'
+        error.code === 'functions/permission-denied'
           ? 'كلمة المرور الحالية غير صحيحة.'
-          : 'تعذر تغيير كلمة المرور. حاول تسجيل الدخول مرة أخرى.',
-        error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential'
+          : error.code === 'functions/invalid-argument'
+            ? 'بيانات غير صالحة: ' + error.message
+            : 'تعذر حفظ البيانات. حاول مرة أخرى.',
+        error.code === 'functions/permission-denied'
           ? 'Current password is incorrect.'
-          : 'Could not change the password. Sign in again and retry.'
+          : error.code === 'functions/invalid-argument'
+            ? 'Invalid details: ' + error.message
+            : 'Could not save. Please try again.'
       );
     }
     ['pwOld', 'pwNew', 'pwNew2'].forEach(id => { document.getElementById(id).value = ''; });
-    say('تم تغيير كلمة المرور.', 'Password changed.', true);
+    showManagerInfo();
+    say('تم حفظ بيانات الإدارة.', 'Manager details saved.', true);
+  }
+
+  // shows the current username, and a warning while the default he / he is still in use
+  function showManagerInfo() {
+    const mgr = loadStore().manager;
+    if (!mgr) return;
+    document.getElementById('pwUser').placeholder = (lang === 'ar' ? 'اسم المستخدم الحالي: ' : 'Current username: ') + mgr.username;
+    const warn = document.getElementById('pwWarn');
+    warn.style.display = mgr.mustChange ? 'block' : 'none';
+    warn.textContent = lang === 'ar'
+      ? '⚠️ ما زلت تستخدم بيانات الدخول الافتراضية. غيّرها الآن.'
+      : '⚠️ You are still using the default login. Change it now.';
   }
 
   // BOM at the start so Excel reads the Arabic properly.
@@ -374,8 +432,9 @@
     const s = loadStore();
     const q = v => '"' + String(v ?? '').replace(/^([=+\-@])/, "'$1").replace(/"/g, '""') + '"';
     const name = id => getEmpName(s.employees.find(e => e.id === id));
-    const rows = [['Month', 'Rater', 'Rated coworker', 'Teamwork', 'Hardworking']].concat(
-      s.ratings.map(r => [r.monthIndex + 1, name(r.raterId), name(r.targetEmployeeId), r.teamwork, r.hardworking]));
+    const nameT = id => getEmpName(s.names.find(e => e.id === id));
+    const rows = [['Month', 'Rater', 'Rated name', 'Teamwork', 'Hardworking']].concat(
+      s.ratings.map(r => [r.monthIndex + 1, name(r.raterId), nameT(r.targetId), r.teamwork, r.hardworking]));
     const blob = new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -425,12 +484,15 @@
     document.getElementById('managementLogoutBtn').textContent = lang === 'ar' ? 'تسجيل خروج' : 'Logout';
     document.getElementById('exportBtn').textContent = lang === 'ar' ? 'تصدير JSON' : 'Export JSON';
     document.getElementById('clearAllBtn').textContent = lang === 'ar' ? 'مسح البيانات' : 'Clear Data';
+    document.getElementById('namesTitle').textContent = lang === 'ar' ? 'قائمة الأسماء المراد تقييمها' : 'Names Workers Rate';
+    document.getElementById('namesBtn').textContent = lang === 'ar' ? 'رفع القائمة' : 'Upload List';
+    document.getElementById('accountsTitle').textContent = lang === 'ar' ? 'حسابات الموظفين (للدخول فقط)' : 'Employee Logins';
     document.getElementById('addEmpTitle').textContent = lang === 'ar' ? 'إنشاء حساب موظف جديد' : 'Create Employee Account';
     document.getElementById('addEmpBtn').textContent = lang === 'ar' ? 'إضافة حساب' : 'Add Account';
-    document.getElementById('filterLabel').textContent = lang === 'ar' ? 'عرض بيانات موظف محدد:' : 'Inspect Employee:';
+    document.getElementById('filterLabel').textContent = lang === 'ar' ? 'عرض بيانات اسم محدد:' : 'Inspect Name:';
     document.getElementById('resetLabel').textContent = lang === 'ar' ? 'إعادة ضبط تصويت:' : 'Reset Vote:';
     document.getElementById('resetVoteBtn').textContent = lang === 'ar' ? 'إعادة ضبط التصويت' : 'Reset Vote';
-    document.getElementById('yearBarTitle').textContent = lang === 'ar' ? 'رسم السنة الكاملة: متوسط التقييم لكل موظف (من 3)' : 'Full Year Graph: Average Score per Employee (out of 3)';
+    document.getElementById('yearBarTitle').textContent = lang === 'ar' ? 'رسم السنة الكاملة: متوسط التقييم لكل اسم (من 3)' : 'Full Year Graph: Average Score per Name (out of 3)';
     document.getElementById('yearTrendTitle').textContent = lang === 'ar' ? 'رسم السنة الكاملة: تطور الأداء عبر الأشهر (يناير – ديسمبر)' : 'Full Year Graph: Monthly Trend (Jan – Dec)';
     document.getElementById('allMonthsTitle').textContent = lang === 'ar' ? 'رسم بياني مستقل لكل شهر (يناير – ديسمبر)' : 'Individual Graph for Each Month (Jan – Dec)';
     document.getElementById('choicesTitle').textContent = lang === 'ar' ? 'سجل الاختيارات (من اختار ماذا)' : 'Rating Choices Log (Who Chose What)';
@@ -439,15 +501,14 @@
     document.getElementById('thTarget').textContent = lang === 'ar' ? 'المُقيَّم (الزميل)' : 'Rated Coworker';
     document.getElementById('thChoiceTeam').textContent = lang === 'ar' ? 'العمل الجماعي' : 'Teamwork';
     document.getElementById('thChoiceHard').textContent = lang === 'ar' ? 'الاجتهاد' : 'Hardworking';
-    document.getElementById('tableTitle').textContent = lang === 'ar' ? 'حسابات الموظفين والتقدير السنوي' : 'Employee Accounts & Yearly Grade';
-    document.getElementById('thName').textContent = lang === 'ar' ? 'الموظف' : 'Employee';
-    document.getElementById('thUser').textContent = lang === 'ar' ? 'اسم المستخدم' : 'Username';
+    document.getElementById('tableTitle').textContent = lang === 'ar' ? 'الأسماء والتقدير السنوي' : 'Names & Yearly Grade';
+    document.getElementById('thName').textContent = lang === 'ar' ? 'الاسم' : 'Name';
+    document.getElementById('thCount').textContent = lang === 'ar' ? 'عدد التقييمات' : 'Ratings';
     document.getElementById('thTeam').textContent = lang === 'ar' ? 'العمل الجماعي' : 'Teamwork';
     document.getElementById('thHard').textContent = lang === 'ar' ? 'الاجتهاد' : 'Hardworking';
     document.getElementById('thAvg').textContent = lang === 'ar' ? 'متوسط السنة' : 'Yearly Avg';
     document.getElementById('thGrade').textContent = lang === 'ar' ? 'التقدير' : 'Grade';
-    document.getElementById('thAction').textContent = lang === 'ar' ? 'حذف' : 'Delete';
-    if (isManagementLoggedIn) renderDashboard();
+    if (isManagementLoggedIn) { renderDashboard(); showManagerInfo(); }
   }
   const managementShield = PMShield.mount({ box: '#managementLoginView', btn: '#managementLoginBtn', fields: ['#managementUserInput', '#managementPassInput'], err: '#managementLoginError' });
   (async function restore() {

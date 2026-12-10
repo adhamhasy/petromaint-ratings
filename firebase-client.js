@@ -63,14 +63,18 @@
     }
   }
 
+  // manager login is checked against the account stored in the database,
+  // the server answers with a token that carries the management role
   async function loginManagement(username, password, remember, turnstileToken) {
-    const user = await signIn(username, password, remember, turnstileToken);
+    initialize();
+    await verifyTurnstile(turnstileToken);
+    const result = await call('managerLogin', { username: String(username || '').trim(), password: password });
+    if (!result || result.ok !== true) return null;
+    await auth.setPersistence(remember
+      ? firebase.auth.Auth.Persistence.LOCAL
+      : firebase.auth.Auth.Persistence.SESSION);
+    await auth.signInWithCustomToken(result.token);
     try {
-      const token = await user.getIdTokenResult(true);
-      if (token.claims.management !== true) {
-        await auth.signOut();
-        return null;
-      }
       return await call('getManagementSnapshot');
     } catch (error) {
       await auth.signOut();
@@ -101,21 +105,11 @@
     await auth.signOut();
   }
 
-  async function changePassword(currentPassword, newPassword) {
-    initialize();
-    const user = auth.currentUser;
-    if (!user) throw new Error('Your session has expired. Sign in again.');
-    const credential = firebase.auth.EmailAuthProvider.credential(user.email, currentPassword);
-    await user.reauthenticateWithCredential(credential);
-    await user.updatePassword(newPassword);
-  }
-
   window.FirebaseData = {
     loginEmployee: loginEmployee,
     loginManagement: loginManagement,
     restore: restore,
     logout: logout,
-    changePassword: changePassword,
     call: call
   };
 })();

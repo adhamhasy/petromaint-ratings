@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" />
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-functions-compat.js"></script>
@@ -66,6 +66,19 @@
   <div id="managementDashboardView" style="display:none;">
     <div class="stats" id="statsRow"></div>
 
+    <!-- names txt upload: this is the list workers rate -->
+    <div class="card no-print">
+      <h2 id="namesTitle">قائمة الأسماء المراد تقييمها</h2>
+      <div class="names-form">
+        <input type="file" id="namesFile" accept=".txt,text/plain" />
+        <button class="btn-primary" id="namesBtn" onclick="uploadNames()">رفع القائمة</button>
+        <label class="names-check"><input type="checkbox" id="namesClearVotes" /> <span data-ar="احذف كل التصويتات الحالية" data-en="Also delete all existing votes">احذف كل التصويتات الحالية</span></label>
+      </div>
+      <p class="names-hint">اسم في كل سطر. للصيغة الثنائية: <code>الاسم العربي | English Name</code>. الأسطر الفارغة والأسطر التي تبدأ بـ # تُتجاهل. / One name per line, optionally <code>Arabic | English</code>.</p>
+      <div class="names-hint" id="namesCount"></div>
+      <div class="error-text" id="namesMsg" role="status" style="text-align:start;"></div>
+    </div>
+
     <!-- add employee form -->
     <div class="card no-print">
       <h2 id="addEmpTitle">إنشاء حساب موظف جديد</h2>
@@ -82,7 +95,7 @@
     <!-- filter by employee, reset someone's vote -->
     <div class="toolbar">
       <div>
-        <strong id="filterLabel">عرض بيانات موظف محدد:</strong>
+        <strong id="filterLabel">عرض بيانات اسم محدد:</strong>
         <select id="employeeFilter" onchange="renderDashboard()"></select>
       </div>
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
@@ -109,7 +122,7 @@
     <!-- yearly charts -->
     <div class="grid-2">
       <div class="card">
-        <h2 id="yearBarTitle">رسم السنة الكاملة: متوسط التقييم لكل موظف (من 3)</h2>
+        <h2 id="yearBarTitle">رسم السنة الكاملة: متوسط التقييم لكل اسم (من 3)</h2>
         <canvas id="yearBarChart"></canvas>
       </div>
       <div class="card">
@@ -143,37 +156,49 @@
 
     <!-- change Management password -->
     <div class="card no-print" id="pwCard">
-      <h2 data-ar="تغيير كلمة مرور الإدارة" data-en="Change Management password">تغيير كلمة مرور الإدارة</h2>
+      <h2 data-ar="بيانات دخول الإدارة" data-en="Management login">بيانات دخول الإدارة</h2>
+      <div class="error-text" id="pwWarn" style="display:none; text-align:start;"></div>
       <div class="add-form pw-form">
+        <input type="text" id="pwUser" autocomplete="off" placeholder="اسم المستخدم الجديد (اختياري)" data-ph-ar="اسم المستخدم الجديد (اختياري)" data-ph-en="New username (optional)" />
         <input type="password" id="pwOld" autocomplete="current-password" placeholder="كلمة المرور الحالية" data-ph-ar="كلمة المرور الحالية" data-ph-en="Current password" />
-        <input type="password" id="pwNew" autocomplete="new-password" placeholder="كلمة المرور الجديدة (12 حرفاً على الأقل)" data-ph-ar="كلمة المرور الجديدة (12 حرفاً على الأقل)" data-ph-en="New password (12+ characters)" />
+        <input type="password" id="pwNew" autocomplete="new-password" placeholder="كلمة المرور الجديدة (8 أحرف على الأقل)" data-ph-ar="كلمة المرور الجديدة (8 أحرف على الأقل)" data-ph-en="New password (8+ characters)" />
         <input type="password" id="pwNew2" autocomplete="new-password" placeholder="تأكيد كلمة المرور" data-ph-ar="تأكيد كلمة المرور" data-ph-en="Confirm new password" />
         <button class="btn-primary" onclick="changeManagementPassword()" data-ar="حفظ" data-en="Save">حفظ</button>
       </div>
       <div class="error-text" id="pwMsg" role="status" style="text-align:start;"></div>
     </div>
 
-    <!-- accounts table -->
+    <!-- names table -->
     <div class="card">
-      <h2 id="tableTitle">حسابات الموظفين والتقدير السنوي</h2>
+      <h2 id="tableTitle">الأسماء والتقدير السنوي</h2>
       <table>
         <thead>
           <tr>
-            <th id="thName">الموظف</th>
-            <th id="thUser">اسم المستخدم</th>
+            <th id="thName">الاسم</th>
+            <th id="thCount">عدد التقييمات</th>
             <th id="thTeam">العمل الجماعي</th>
             <th id="thHard">الاجتهاد</th>
             <th id="thAvg">متوسط السنة</th>
             <th id="thGrade">التقدير</th>
-            <th id="thAction">حذف</th>
           </tr>
         </thead>
         <tbody id="managementTableBody"></tbody>
       </table>
     </div>
+
+    <!-- worker logins -->
+    <div class="card">
+      <h2 id="accountsTitle">حسابات الموظفين (للدخول فقط)</h2>
+      <table>
+        <thead>
+          <tr><th>الموظف / Employee</th><th>اسم المستخدم / Username</th><th>حذف / Delete</th></tr>
+        </thead>
+        <tbody id="accountsTableBody"></tbody>
+      </table>
+    </div>
   </div>
 </div>
 
-<script src="management.js?v=4"></script>
+<script src="management.js?v=6"></script>
 </body>
 </html>

@@ -1,0 +1,5 @@
+# One name per line. Lines starting with # and blank lines are ignored.
+# Plain name, or "Arabic | English" if you want both languages.
+أحمد محمود | Ahmed Mahmoud
+Mohamed Hassan
+سارة علي | Sara Ali

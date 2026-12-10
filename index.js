@@ -1,7 +1,8 @@
   const esc = PMShield.esc;
   let currentLang = 'ar';
   let currentUser = null;
-  let storeCache = { employees: [], ratings: [] };
+  let storeCache = { names: [], ratings: [] };
+  let searchText = '';
   let draftRatings = {};
 
   function loadStore() {
@@ -12,7 +13,7 @@
     ar: {
       dir: 'rtl',
       toggleBtn: 'EN',
-      title: 'بتـرومنت | تقييم الزملاء الشهري',
+      title: 'بتـرومنت | تقييم الأسماء الشهري',
       sub: 'PETROMAINT • بوابة الموظفين',
       logout: 'تسجيل خروج',
       loginHeading: 'تسجيل دخول الموظف',
@@ -24,8 +25,12 @@
       welcome: 'مرحباً، ',
       monthSelectLabel: 'الشهر:',
       anon: '🔒 <strong>تنويه:</strong> يُسمح بالتصويت مرة واحدة فقط لكل شهر ما لم تقم الإدارة بإعادة ضبط تصويتك.',
-      noPeersTitle: 'لا يوجد زملاء آخرون للتقييم حالياً',
-      noPeersDesc: 'تتم إضافة حسابات الموظفين من قبل الإدارة.',
+      noPeersTitle: 'لا توجد أسماء للتقييم حالياً',
+      noPeersDesc: 'تقوم الإدارة برفع قائمة الأسماء.',
+      searchPh: 'ابحث عن اسم...',
+      noMatch: 'لا توجد نتائج مطابقة.',
+      nextBtn: 'التالي غير المُقيَّم',
+      draftNote: 'يتم حفظ تقدمك تلقائياً على هذا الجهاز.',
       alreadyRated: '✅ لقد قمت بالتصويت لهذا الشهر بالفعل. لا يمكنك التصويت مرة أخرى إلا إذا قامت الإدارة بإعادة ضبط صوتك.',
       teamwork: 'العمل الجماعي (Teamwork)',
       hardworking: 'الاجتهاد في العمل (Hardworking)',
@@ -34,13 +39,13 @@
       g3: 'ممتاز',
       done: 'تم التقييم ✓',
       submit: 'إرسال التقييم الشهري',
-      incomplete: 'يرجى تقييم جميع الزملاء في كلا المعيارين قبل الإرسال.',
+      incomplete: 'يرجى تقييم جميع الأسماء في كلا المعيارين قبل الإرسال.',
       submitted: '✅ تم تسجيل تصويتك لهذا الشهر بنجاح!'
     },
     en: {
       dir: 'ltr',
       toggleBtn: 'AR',
-      title: 'Petromaint | Monthly Peer Rating',
+      title: 'Petromaint | Monthly Name Rating',
       sub: 'PETROMAINT • Employee Portal',
       logout: 'Logout',
       loginHeading: 'Employee Sign In',
@@ -52,8 +57,12 @@
       welcome: 'Welcome, ',
       monthSelectLabel: 'Month:',
       anon: '🔒 <strong>Notice:</strong> You can only vote once per month unless Management resets your vote for that month.',
-      noPeersTitle: 'No other coworkers available to rate yet',
-      noPeersDesc: 'Employee accounts are added by Management.',
+      noPeersTitle: 'There are no names to rate yet',
+      noPeersDesc: 'Management uploads the list of names.',
+      searchPh: 'Search for a name...',
+      noMatch: 'No matching names.',
+      nextBtn: 'Next unrated',
+      draftNote: 'Your progress is saved on this device automatically.',
       alreadyRated: '✅ You have already voted for this month. You cannot vote again unless Management resets your vote.',
       teamwork: 'Teamwork',
       hardworking: 'Hardworking',
@@ -62,7 +71,7 @@
       g3: 'Excellent (ممتاز)',
       done: 'Rated ✓',
       submit: 'Submit Monthly Ratings',
-      incomplete: 'Please rate all coworkers on both criteria before submitting.',
+      incomplete: 'Please rate every name on both criteria before submitting.',
       submitted: '✅ Your monthly vote has been recorded!'
     }
   };
@@ -98,8 +107,9 @@
       return;
     }
     currentUser = null;
-    storeCache = { employees: [], ratings: [] };
+    storeCache = { names: [], ratings: [] };
     draftRatings = {};
+    searchText = '';
     document.getElementById('ratingView').style.display = 'none';
     document.getElementById('loginView').style.display = 'block';
     document.getElementById('logoutBtn').style.display = 'none';
@@ -110,6 +120,57 @@
     return store.ratings.some(r => r.raterId === raterId && r.monthIndex === monthIndex);
   }
 
+  // drafts are kept per worker and month, so a long list survives a refresh
+  function draftKey(monthIndex) {
+    return 'pm-draft-' + currentUser.id + '-' + monthIndex;
+  }
+  function saveDraft() {
+    try {
+      const m = parseInt(document.getElementById('monthSelect').value, 10);
+      localStorage.setItem(draftKey(m), JSON.stringify(draftRatings));
+    } catch (e) { /* storage can be off, the vote still works */ }
+  }
+  function loadDraft(monthIndex) {
+    try {
+      return JSON.parse(localStorage.getItem(draftKey(monthIndex))) || {};
+    } catch (e) { return {}; }
+  }
+  function clearDraft(monthIndex) {
+    try { localStorage.removeItem(draftKey(monthIndex)); } catch (e) { /* ignore */ }
+  }
+
+  function isDone(id) {
+    return !!(draftRatings[id]?.teamwork && draftRatings[id]?.hardworking);
+  }
+
+  function nameOf(n) {
+    return currentLang === 'ar' ? (n.nameAr || n.nameEn) : (n.nameEn || n.nameAr);
+  }
+
+  function optionsHtml(id, criterion, current, t) {
+    return [1, 2, 3].map(val => `
+      <div class="rate-option ${current === val ? 'selected' : ''}" data-val="${val}"
+           onclick="setRating('${id}', '${criterion}', ${val})">${t['g' + val]}</div>`).join('');
+  }
+
+  function cardHtml(n, t) {
+    const r = draftRatings[n.id] || {};
+    return `
+      <div class="worker-header">
+        <div class="worker-name">${esc(nameOf(n))}</div>
+        <span class="badge-done" style="display:${isDone(n.id) ? 'inline-block' : 'none'}">${t.done}</span>
+      </div>
+      <div class="criterion">
+        <span class="criterion-label">${t.teamwork}</span>
+        <div class="rating-group">${optionsHtml(n.id, 'teamwork', r.teamwork, t)}</div>
+      </div>
+      <div class="criterion" style="margin-bottom:0;">
+        <span class="criterion-label">${t.hardworking}</span>
+        <div class="rating-group">${optionsHtml(n.id, 'hardworking', r.hardworking, t)}</div>
+      </div>`;
+  }
+
+  // full redraw: used when the month, language or search changes
   function renderList() {
     if (!currentUser) return;
     const store = loadStore();
@@ -123,13 +184,15 @@
     const container = document.getElementById('coworkersList');
     const submitBtn = document.getElementById('submitAllBtn');
     const statusEl = document.getElementById('statusMsg');
+    const tools = document.getElementById('listTools');
     container.innerHTML = '';
     statusEl.textContent = '';
 
-    const peers = store.employees.filter(emp => emp.id !== currentUser.id);
+    const list = store.names;
 
-    if (peers.length === 0) {
+    if (list.length === 0) {
       submitBtn.style.display = 'none';
+      tools.style.display = 'none';
       container.innerHTML = `
         <div class="empty-state">
           <div style="font-weight:700; font-size:1.05rem; color:#0F172A;">${t.noPeersTitle}</div>
@@ -141,6 +204,7 @@
 
     if (hasVotedInMonth(store, currentUser.id, monthIndex)) {
       submitBtn.style.display = 'none';
+      tools.style.display = 'none';
       container.innerHTML = `
         <div class="empty-state" style="color:#15803D; border-color:#86EFAC; background:#F0FDF4;">
           <strong>${t.alreadyRated}</strong>
@@ -149,63 +213,79 @@
       return;
     }
 
+    // pick the saved draft up again the first time this month is drawn
+    if (draftRatings.__month !== monthIndex) {
+      draftRatings = Object.assign(loadDraft(monthIndex), { __month: monthIndex });
+    }
+
     submitBtn.style.display = 'block';
-    const doneCount = peers.filter(e => draftRatings[e.id]?.teamwork && draftRatings[e.id]?.hardworking).length;
-    // progress bar at the top of the list
+    tools.style.display = 'flex';
+    document.getElementById('nameSearch').placeholder = t.searchPh;
+    document.getElementById('nextBtn').textContent = t.nextBtn;
+    document.getElementById('draftNote').textContent = t.draftNote;
+
     const prog = document.createElement('div');
     prog.className = 'progress';
-    prog.innerHTML = `<span>${doneCount} / ${peers.length}</span><i><b style="width:${Math.round(100 * doneCount / peers.length)}%"></b></i>`;
+    prog.id = 'progressBar';
     container.appendChild(prog);
+    updateProgress();
 
-    peers.forEach(emp => {
-      const r = draftRatings[emp.id] || {};
-      const isComplete = r.teamwork && r.hardworking;
-      const name = currentLang === 'ar'
-        ? (emp.nameAr || emp.nameEn)
-        : (emp.nameEn || emp.nameAr);
-
+    const q = searchText.trim().toLowerCase();
+    const shown = q ? list.filter(n => (n.nameAr + ' ' + n.nameEn).toLowerCase().includes(q)) : list;
+    if (shown.length === 0) {
+      const none = document.createElement('div');
+      none.className = 'empty-state';
+      none.textContent = t.noMatch;
+      container.appendChild(none);
+      return;
+    }
+    // a big list is drawn in one go with a fragment, much lighter than appending one by one
+    const frag = document.createDocumentFragment();
+    shown.forEach(n => {
       const card = document.createElement('div');
       card.className = 'card';
-      card.innerHTML = `
-        <div class="worker-header">
-          <div class="worker-name">${esc(name)}</div>
-          <span class="badge-done" style="display:${isComplete ? 'inline-block' : 'none'}">${t.done}</span>
-        </div>
-
-        <div class="criterion">
-          <span class="criterion-label">${t.teamwork}</span>
-          <div class="rating-group">
-            ${[1, 2, 3].map(val => `
-              <div class="rate-option ${r.teamwork === val ? 'selected' : ''}"
-                   data-val="${val}"
-                   onclick="setRating('${emp.id}', 'teamwork', ${val})">
-                ${t['g' + val]}
-              </div>
-            `).join('')}
-          </div>
-        </div>
-
-        <div class="criterion" style="margin-bottom:0;">
-          <span class="criterion-label">${t.hardworking}</span>
-          <div class="rating-group">
-            ${[1, 2, 3].map(val => `
-              <div class="rate-option ${r.hardworking === val ? 'selected' : ''}"
-                   data-val="${val}"
-                   onclick="setRating('${emp.id}', 'hardworking', ${val})">
-                ${t['g' + val]}
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      `;
-      container.appendChild(card);
+      card.id = 'card-' + n.id;
+      card.innerHTML = cardHtml(n, t);
+      frag.appendChild(card);
     });
+    container.appendChild(frag);
   }
 
-  function setRating(empId, criterion, value) {
-    if (!draftRatings[empId]) draftRatings[empId] = {};
-    draftRatings[empId][criterion] = value;
+  function updateProgress() {
+    const bar = document.getElementById('progressBar');
+    if (!bar) return;
+    const total = loadStore().names.length;
+    const done = loadStore().names.filter(n => isDone(n.id)).length;
+    bar.innerHTML = `<span>${done} / ${total}</span><i><b style="width:${Math.round(100 * done / total)}%"></b></i>`;
+  }
+
+  // a click only redraws its own card, so scrolling never jumps on a long list
+  function setRating(id, criterion, value) {
+    if (!draftRatings[id]) draftRatings[id] = {};
+    draftRatings[id][criterion] = value;
+    saveDraft();
+    const n = loadStore().names.find(x => x.id === id);
+    const card = document.getElementById('card-' + id);
+    if (n && card) card.innerHTML = cardHtml(n, i18n[currentLang]);
+    updateProgress();
+  }
+
+  function onSearch(value) {
+    searchText = value;
     renderList();
+  }
+
+  // scroll to the first name that still has no rating
+  function goToNext() {
+    const next = loadStore().names.find(n => !isDone(n.id));
+    if (!next) return;
+    if (searchText) {
+      searchText = '';
+      document.getElementById('nameSearch').value = '';
+      renderList();
+    }
+    const card = document.getElementById('card-' + next.id);
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   async function submitRatings() {
@@ -220,23 +300,24 @@
       return;
     }
 
-    const peers = store.employees.filter(emp => emp.id !== currentUser.id);
-    const allDone = peers.every(emp => draftRatings[emp.id]?.teamwork && draftRatings[emp.id]?.hardworking);
+    const list = store.names;
+    const allDone = list.length > 0 && list.every(n => isDone(n.id));
     const statusEl = document.getElementById('statusMsg');
 
     if (!allDone) {
       statusEl.style.color = '#C8102E';
       statusEl.textContent = t.incomplete;
+      goToNext();
       return;
     }
 
     // votes can't be changed afterwards, so ask first
     if (!confirm(currentLang === 'ar' ? 'هل تريد إرسال التقييم؟ لا يمكنك تعديله بعد الإرسال.' : 'Submit now? You cannot change your vote afterwards.')) return;
 
-    const entries = peers.map(emp => ({
-      targetEmployeeId: emp.id,
-      teamwork: draftRatings[emp.id].teamwork,
-      hardworking: draftRatings[emp.id].hardworking
+    const entries = list.map(n => ({
+      targetId: n.id,
+      teamwork: draftRatings[n.id].teamwork,
+      hardworking: draftRatings[n.id].hardworking
     }));
     try {
       await FirebaseData.call('submitRatings', { monthIndex, entries });
@@ -249,6 +330,7 @@
         : i18n[currentLang].serviceError;
       return;
     }
+    clearDraft(monthIndex);
     draftRatings = {};
     renderList();
     document.getElementById('statusMsg').style.color = '#15803D';

@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" />
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-functions-compat.js"></script>
@@ -36,7 +36,7 @@
   <div class="brand">
     <span class="pm-tile" data-pm-logo></span>
     <div>
-      <h1 id="appTitle">بتـرومنت | تقييم الزملاء الشهري</h1>
+      <h1 id="appTitle">بتـرومنت | تقييم الأسماء الشهري</h1>
       <span id="subTitle">PETROMAINT • بوابة الموظفين</span>
     </div>
   </div>
@@ -86,8 +86,14 @@
     </div>
 
     <div class="banner" id="anonNotice">
-      🔒 <strong>تقييم سري لزملائك:</strong> يُسمح بالتصويت مرة واحدة فقط لكل شهر ما لم تقم الإدارة بإعادة ضبط تصويتك.
+      🔒 <strong>تقييم سري:</strong> يُسمح بالتصويت مرة واحدة فقط لكل شهر ما لم تقم الإدارة بإعادة ضبط تصويتك.
     </div>
+
+    <div class="list-tools" id="listTools" style="display:none;">
+      <input type="search" id="nameSearch" oninput="onSearch(this.value)" autocomplete="off" />
+      <button class="btn-primary" id="nextBtn" onclick="goToNext()"></button>
+    </div>
+    <div class="draft-note" id="draftNote"></div>
 
     <div id="coworkersList"></div>
 
@@ -96,6 +102,6 @@
   </div>
 </div>
 
-<script src="index.js?v=3"></script>
+<script src="index.js?v=4"></script>
 </body>
 </html>
