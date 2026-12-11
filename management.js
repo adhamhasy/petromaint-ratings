@@ -190,27 +190,24 @@
     if (count === 0) {
       return {
         count: 0,
-        teamwork: null,
         hardworking: null,
         overall: null,
         monthly: Array(12).fill(null)
       };
     }
 
-    const teamSum = empRatings.reduce((acc, r) => acc + r.teamwork, 0);
     const hardSum = empRatings.reduce((acc, r) => acc + r.hardworking, 0);
-    const teamwork = Number((teamSum / count).toFixed(2));
     const hardworking = Number((hardSum / count).toFixed(2));
-    const overall = Number(((teamwork + hardworking) / 2).toFixed(2));
+    const overall = hardworking;
 
     const monthly = Array.from({ length: 12 }, (_, mIdx) => {
       const mList = empRatings.filter(r => r.monthIndex === mIdx);
       if (mList.length === 0) return null;
-      const mAvg = mList.reduce((acc, r) => acc + ((r.teamwork + r.hardworking) / 2), 0) / mList.length;
+      const mAvg = mList.reduce((acc, r) => acc + r.hardworking, 0) / mList.length;
       return Number(mAvg.toFixed(2));
     });
 
-    return { count, teamwork, hardworking, overall, monthly };
+    return { count, hardworking, overall, monthly };
   }
 
   function getGradeLabel(avg) {
@@ -258,7 +255,7 @@
       stats: computeEmployeeStats(emp.id, store.ratings)
     }));
 
-    // the names table: the numbers for every name in the txt
+    // the names table: single-criterion hardworking results
     const tbody = document.getElementById('managementTableBody');
     tbody.innerHTML = rowsWithStats.map(({ emp, stats }) => {
       const grade = getGradeLabel(stats.overall);
@@ -266,7 +263,6 @@
         <tr>
           <td><strong>${esc(getEmpName(emp))}</strong></td>
           <td>${stats.count}</td>
-          <td>${stats.teamwork !== null ? stats.teamwork.toFixed(2) + ' / 3' : '-'}</td>
           <td>${stats.hardworking !== null ? stats.hardworking.toFixed(2) + ' / 3' : '-'}</td>
           <td><strong>${stats.overall !== null ? stats.overall.toFixed(2) + ' / 3' : '-'}</strong></td>
           <td><span class="pill ${grade.cls}">${grade.text}</span></td>
@@ -307,7 +303,6 @@
           <td>${months[r.monthIndex] || '-'}</td>
           <td><strong>${esc(getEmpName(rater))}</strong></td>
           <td>${esc(getEmpName(target))}</td>
-          <td>${choiceLabel(r.teamwork)}</td>
           <td>${choiceLabel(r.hardworking)}</td>
         </tr>
       `;
@@ -326,7 +321,6 @@
       data: {
         labels,
         datasets: [
-          { label: lang === 'ar' ? 'العمل الجماعي' : 'Teamwork', data: chartRows.map(x => x.stats.teamwork || 0), backgroundColor: '#2f65a1' },
           { label: lang === 'ar' ? 'الاجتهاد' : 'Hardworking', data: chartRows.map(x => x.stats.hardworking || 0), backgroundColor: '#cc1f25' }
         ]
       },
@@ -365,7 +359,7 @@
       const mScores = chartRows.map(({ emp }) => {
         const list = store.ratings.filter(r => r.targetId === emp.id && r.monthIndex === mIdx);
         if (list.length === 0) return 0;
-        const avg = list.reduce((acc, item) => acc + ((item.teamwork + item.hardworking) / 2), 0) / list.length;
+        const avg = list.reduce((acc, item) => acc + item.hardworking, 0) / list.length;
         return Number(avg.toFixed(2));
       });
 
@@ -392,7 +386,7 @@
   function renderStats(store) {
     const m = new Date().getMonth(), n = store.employees.length, r = store.ratings;
     const voters = new Set(r.filter(x => x.monthIndex === m).map(x => x.raterId)).size;
-    const avg = r.length ? (r.reduce((a, x) => a + (x.teamwork + x.hardworking) / 2, 0) / r.length).toFixed(2) : '-';
+    const avg = r.length ? (r.reduce((sum, item) => sum + item.hardworking, 0) / r.length).toFixed(2) : '-';
     const L = lang === 'ar' ? ['الموظفون', 'إجمالي التقييمات', 'المتوسط العام (من 3)', 'صوّتوا هذا الشهر'] : ['Employees', 'Total ratings', 'Overall average (of 3)', 'Voted this month'];
     document.getElementById('statsRow').innerHTML = [n, r.length, avg, voters + ' / ' + n].map((v, i) => `<div class="stat"><b>${v}</b><span>${L[i]}</span></div>`).join('');
   }
@@ -452,8 +446,8 @@
     const q = v => '"' + String(v ?? '').replace(/^([=+\-@])/, "'$1").replace(/"/g, '""') + '"';
     const name = id => getEmpName(s.employees.find(e => e.id === id));
     const nameT = id => getEmpName(s.names.find(e => e.id === id));
-    const rows = [['Month', 'Rater', 'Rated name', 'Teamwork', 'Hardworking']].concat(
-      s.ratings.map(r => [r.monthIndex + 1, name(r.raterId), nameT(r.targetId), r.teamwork, r.hardworking]));
+    const rows = [['Month', 'Rater', 'Rated name', 'Hardworking']].concat(
+      s.ratings.map(r => [r.monthIndex + 1, name(r.raterId), nameT(r.targetId), r.hardworking]));
     const blob = new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -520,12 +514,10 @@
     document.getElementById('thMonth').textContent = lang === 'ar' ? 'الشهر' : 'Month';
     document.getElementById('thRater').textContent = lang === 'ar' ? 'المُقيِّم (من اختار)' : 'Rater (Who Chose)';
     document.getElementById('thTarget').textContent = lang === 'ar' ? 'المُقيَّم (الزميل)' : 'Rated Coworker';
-    document.getElementById('thChoiceTeam').textContent = lang === 'ar' ? 'العمل الجماعي' : 'Teamwork';
-    document.getElementById('thChoiceHard').textContent = lang === 'ar' ? 'الاجتهاد' : 'Hardworking';
+    document.getElementById('thChoiceHard').textContent = lang === 'ar' ? 'الاجتهاد في العمل' : 'Hardworking';
     document.getElementById('tableTitle').textContent = lang === 'ar' ? 'الأسماء والتقدير السنوي' : 'Names & Yearly Grade';
     document.getElementById('thName').textContent = lang === 'ar' ? 'الاسم' : 'Name';
     document.getElementById('thCount').textContent = lang === 'ar' ? 'عدد التقييمات' : 'Ratings';
-    document.getElementById('thTeam').textContent = lang === 'ar' ? 'العمل الجماعي' : 'Teamwork';
     document.getElementById('thHard').textContent = lang === 'ar' ? 'الاجتهاد' : 'Hardworking';
     document.getElementById('thAvg').textContent = lang === 'ar' ? 'متوسط السنة' : 'Yearly Avg';
     document.getElementById('thGrade').textContent = lang === 'ar' ? 'التقدير' : 'Grade';

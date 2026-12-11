@@ -31,10 +31,7 @@
           ".validate": "(auth != null && root.child('managers').child(auth.uid).val() === true) || (newData.hasChildren(['entries', 'createdAt']) && newData.child('createdAt').isNumber() && root.child('names').exists())",
           "entries": {
             "$nameId": {
-              ".validate": "root.child('names').child($nameId).exists() && newData.hasChildren(['teamwork', 'hardworking'])",
-              "teamwork": {
-                ".validate": "newData.isNumber() && (newData.val() === 1 || newData.val() === 2 || newData.val() === 3)"
-              },
+              ".validate": "root.child('names').child($nameId).exists() && newData.hasChildren(['hardworking'])",
               "hardworking": {
                 ".validate": "newData.isNumber() && (newData.val() === 1 || newData.val() === 2 || newData.val() === 3)"
               }

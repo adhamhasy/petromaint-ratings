@@ -32,14 +32,13 @@
       nextBtn: 'التالي غير المُقيَّم',
       draftNote: 'يتم حفظ تقدمك تلقائياً على هذا الجهاز.',
       alreadyRated: '✅ لقد قمت بالتصويت لهذا الشهر بالفعل. لا يمكنك التصويت مرة أخرى إلا إذا قامت الإدارة بإعادة ضبط صوتك.',
-      teamwork: 'العمل الجماعي (Teamwork)',
       hardworking: 'الاجتهاد في العمل (Hardworking)',
       g1: 'جيد',
       g2: 'جيد جداً',
       g3: 'ممتاز',
       done: 'تم التقييم ✓',
       submit: 'إرسال التقييم الشهري',
-      incomplete: 'يرجى تقييم جميع الأسماء في كلا المعيارين قبل الإرسال.',
+      incomplete: 'يرجى تقييم جميع الأسماء قبل الإرسال.',
       submitted: '✅ تم تسجيل تصويتك لهذا الشهر بنجاح!'
     },
     en: {
@@ -64,14 +63,13 @@
       nextBtn: 'Next unrated',
       draftNote: 'Your progress is saved on this device automatically.',
       alreadyRated: '✅ You have already voted for this month. You cannot vote again unless Management resets your vote.',
-      teamwork: 'Teamwork',
       hardworking: 'Hardworking',
       g1: 'Good (جيد)',
       g2: 'Very Good (جيد جداً)',
       g3: 'Excellent (ممتاز)',
       done: 'Rated ✓',
       submit: 'Submit Monthly Ratings',
-      incomplete: 'Please rate every name on both criteria before submitting.',
+      incomplete: 'Please rate every name before submitting.',
       submitted: '✅ Your monthly vote has been recorded!'
     }
   };
@@ -140,7 +138,7 @@
   }
 
   function isDone(id) {
-    return !!(draftRatings[id]?.teamwork && draftRatings[id]?.hardworking);
+    return !!draftRatings[id]?.hardworking;
   }
 
   function nameOf(n) {
@@ -159,10 +157,6 @@
       <div class="worker-header">
         <div class="worker-name">${esc(nameOf(n))}</div>
         <span class="badge-done" style="display:${isDone(n.id) ? 'inline-block' : 'none'}">${t.done}</span>
-      </div>
-      <div class="criterion">
-        <span class="criterion-label">${t.teamwork}</span>
-        <div class="rating-group">${optionsHtml(n.id, 'teamwork', r.teamwork, t)}</div>
       </div>
       <div class="criterion" style="margin-bottom:0;">
         <span class="criterion-label">${t.hardworking}</span>
@@ -316,7 +310,6 @@
 
     const entries = list.map(n => ({
       targetId: n.id,
-      teamwork: draftRatings[n.id].teamwork,
       hardworking: draftRatings[n.id].hardworking
     }));
     try {

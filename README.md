@@ -1,6 +1,6 @@
 # Petromaint Ratings
 
-Monthly rating website where workers sign in with accounts stored in Realtime Database and rate a list of names added by Management. Management accounts still use Firebase Authentication. The site is designed to run on Firebase's free Spark plan and GitHub Pages.
+Monthly rating website where workers sign in with accounts stored in Realtime Database and rate a list of names added by Management on Hardworking only. Management accounts still use Firebase Authentication. The site is designed to run on Firebase's free Spark plan and GitHub Pages.
 
 ## Test the website
 

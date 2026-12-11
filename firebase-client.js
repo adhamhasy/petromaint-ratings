@@ -109,7 +109,6 @@
             raterId,
             targetId,
             monthIndex: Number(month),
-            teamwork: entry.teamwork,
             hardworking: entry.hardworking,
             createdAt: vote.createdAt ? new Date(vote.createdAt).toISOString() : null
           });
@@ -325,10 +324,10 @@
       if (!entry || !Object.hasOwn(nameTree, entry.targetId) || Object.hasOwn(entries, entry.targetId)) {
         throw appError('app/invalid-argument', 'Ratings must contain each name exactly once.');
       }
-      if (![1, 2, 3].includes(entry.teamwork) || ![1, 2, 3].includes(entry.hardworking)) {
-        throw appError('app/invalid-argument', 'Each rating must be between 1 and 3.');
+      if (![1, 2, 3].includes(entry.hardworking)) {
+        throw appError('app/invalid-argument', 'Each hardworking rating must be between 1 and 3.');
       }
-      entries[entry.targetId] = { teamwork: entry.teamwork, hardworking: entry.hardworking };
+      entries[entry.targetId] = { hardworking: entry.hardworking };
     });
     const result = await db.ref('votes/' + employeeId + '/' + monthIndex).transaction(current => current === null
       ? { entries, createdAt: Date.now() }
