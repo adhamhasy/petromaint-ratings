@@ -15,7 +15,7 @@
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="firebase-client.js?v=2"></script>
+<script src="firebase-client.js?v=3"></script>
 <script src="shield.js?v=2"></script>
 </head>
 <body>
@@ -75,16 +75,26 @@
       <div class="error-text" id="namesMsg" role="status" style="text-align:start;"></div>
     </div>
 
+    <div class="card no-print">
+      <h2 id="addRatedNameTitle">إضافة اسم للتقييم</h2>
+      <div class="add-form">
+        <input type="text" id="ratedNameAr" placeholder="الاسم بالعربية" data-ph-ar="الاسم بالعربية" data-ph-en="Name in Arabic" maxlength="120" />
+        <input type="text" id="ratedNameEn" placeholder="Name in English" data-ph-ar="الاسم بالإنجليزية" data-ph-en="Name in English" maxlength="120" />
+        <button class="btn-primary" id="addRatedNameBtn" onclick="addRatedName()">إضافة الاسم</button>
+      </div>
+      <div class="error-text" id="addRatedNameError" role="status" style="text-align:start;"></div>
+    </div>
+
     <!-- add employee form -->
     <div class="card no-print">
-      <h2 id="addEmpTitle">ربط حساب موظف</h2>
-      <p class="names-hint" data-ar="أنشئ حساب Email/Password أولاً من Firebase Console، ثم أدخل UID الموجود في Authentication → Users." data-en="First create an Email/Password user in Firebase Console, then enter its UID from Authentication → Users.">أنشئ حساب Email/Password أولاً من Firebase Console، ثم أدخل UID الموجود في Authentication → Users.</p>
+      <h2 id="addEmpTitle">إضافة عامل</h2>
+      <p class="names-hint" data-ar="يُحفظ حساب العامل في قاعدة البيانات. هذا تسجيل دخول بسيط وليس بديلاً آمناً عن Firebase Authentication." data-en="Worker accounts are stored in the database. This simple login is not a secure replacement for Firebase Authentication.">يُحفظ حساب العامل في قاعدة البيانات. هذا تسجيل دخول بسيط وليس بديلاً آمناً عن Firebase Authentication.</p>
       <div class="add-form">
         <input type="text" id="empNameAr" placeholder="الاسم بالعربية" />
         <input type="text" id="empNameEn" placeholder="Name in English" />
         <input type="text" id="empUsername" placeholder="اسم المستخدم / Username" />
-        <input type="text" id="empUid" autocomplete="off" placeholder="Firebase Auth UID" />
-        <button class="btn-primary" id="addEmpBtn" onclick="addEmployee()">ربط الحساب</button>
+        <input type="password" id="empPassword" autocomplete="new-password" placeholder="كلمة مرور العامل / Worker password (6+)" />
+        <button class="btn-primary" id="addEmpBtn" onclick="addEmployee()">حفظ العامل</button>
       </div>
       <div class="error-text" id="addEmpError" style="text-align:start;"></div>
     </div>
@@ -196,6 +206,6 @@
   </div>
 </div>
 
-<script src="management.js?v=6"></script>
+<script src="management.js?v=7"></script>
 </body>
 </html>

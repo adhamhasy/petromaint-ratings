@@ -14,7 +14,7 @@
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="firebase-client.js?v=2"></script>
+<script src="firebase-client.js?v=3"></script>
 <script src="shield.js?v=2"></script>
 </head>
 <body>
@@ -53,6 +53,7 @@
       <label id="passLabel" for="loginPass">كلمة المرور</label>
       <input type="password" id="loginPass" autocomplete="current-password" />
     </div>
+    <p class="names-hint" data-ar="تنبيه: تسجيل دخول العمال والتصويتات غير محميين بشكل موثوق ويمكن انتحال الحسابات." data-en="Warning: Worker sign-in and ratings are not securely protected; accounts can be impersonated.">تنبيه: تسجيل دخول العمال والتصويتات غير محميين بشكل موثوق ويمكن انتحال الحسابات.</p>
     <button class="primary-btn" id="loginBtn" onclick="login()">دخول</button>
     <div class="error-text" id="loginError"></div>
   </div>
@@ -98,6 +99,6 @@
   </div>
 </div>
 
-<script src="index.js?v=4"></script>
+<script src="index.js?v=5"></script>
 </body>
 </html>

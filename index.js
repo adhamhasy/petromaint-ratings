@@ -17,7 +17,7 @@
       sub: 'PETROMAINT • بوابة الموظفين',
       logout: 'تسجيل خروج',
       loginHeading: 'تسجيل دخول الموظف',
-      userLabel: 'البريد الإلكتروني أو اسم المستخدم',
+      userLabel: 'اسم المستخدم',
       passLabel: 'كلمة المرور',
       loginBtn: 'دخول',
       badLogin: 'اسم المستخدم أو كلمة المرور غير صحيحة.',
@@ -49,7 +49,7 @@
       sub: 'PETROMAINT • Employee Portal',
       logout: 'Logout',
       loginHeading: 'Employee Sign In',
-      userLabel: 'Email or username',
+      userLabel: 'Username',
       passLabel: 'Password',
       loginBtn: 'Sign In',
       badLogin: 'Invalid username or password.',
@@ -76,7 +76,7 @@
     }
   };
 
-  // The shield handles the human check; Firebase verifies the account credentials.
+  // The shield handles the human check; the worker record is checked in Realtime Database.
   async function login() {
     const u = document.getElementById('loginUser').value.trim();
     const p = document.getElementById('loginPass').value;

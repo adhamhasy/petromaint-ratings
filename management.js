@@ -74,13 +74,13 @@
     const nameAr = document.getElementById('empNameAr').value.trim();
     const nameEn = document.getElementById('empNameEn').value.trim();
     const username = document.getElementById('empUsername').value.trim();
-    const uid = document.getElementById('empUid').value.trim();
+    const password = document.getElementById('empPassword').value;
     const errEl = document.getElementById('addEmpError');
 
-    if ((!nameAr && !nameEn) || !username || !uid) {
+    if ((!nameAr && !nameEn) || !username || !password) {
       errEl.textContent = lang === 'ar'
-        ? 'يرجى إدخال الاسم واسم المستخدم ومعرّف حساب Firebase.'
-        : 'Enter the name, username, and Firebase Auth UID.';
+        ? 'يرجى إدخال الاسم واسم المستخدم وكلمة المرور.'
+        : 'Enter the name, username, and worker password.';
       return;
     }
 
@@ -90,20 +90,41 @@
         nameAr: nameAr || nameEn,
         nameEn: nameEn || nameAr,
         username,
-        uid
+        password
       });
       storeCache = await FirebaseData.call('getManagementSnapshot');
     } catch (error) {
-      errEl.textContent = error.code === 'app/already-exists'
-        ? (lang === 'ar' ? 'يوجد ملف لهذا الحساب بالفعل.' : 'A profile already exists for this account.')
-        : (lang === 'ar' ? 'تعذر إنشاء الحساب. تحقق من البيانات والاتصال.' : 'Could not create the account. Check the details and connection.');
+      errEl.textContent = error.code === 'app/invalid-argument'
+        ? (lang === 'ar' ? 'بيانات غير صالحة: ' + error.message : 'Invalid details: ' + error.message)
+        : (lang === 'ar' ? 'تعذر حفظ العامل. تحقق من البيانات والاتصال.' : 'Could not save the worker. Check the details and connection.');
       return;
     }
 
     document.getElementById('empNameAr').value = '';
     document.getElementById('empNameEn').value = '';
     document.getElementById('empUsername').value = '';
-    document.getElementById('empUid').value = '';
+    document.getElementById('empPassword').value = '';
+    renderDashboard();
+  }
+
+  async function addRatedName() {
+    const nameAr = document.getElementById('ratedNameAr').value.trim();
+    const nameEn = document.getElementById('ratedNameEn').value.trim();
+    const errorEl = document.getElementById('addRatedNameError');
+    errorEl.textContent = '';
+    try {
+      await FirebaseData.call('addName', { nameAr, nameEn });
+      storeCache = await FirebaseData.call('getManagementSnapshot');
+    } catch (error) {
+      errorEl.textContent = error.code === 'app/already-exists'
+        ? (lang === 'ar' ? 'هذا الاسم موجود بالفعل.' : 'This rated name already exists.')
+        : error.code === 'app/invalid-argument'
+          ? (lang === 'ar' ? 'بيانات غير صالحة: ' + error.message : 'Invalid details: ' + error.message)
+          : (lang === 'ar' ? 'تعذرت إضافة الاسم. حاول مرة أخرى.' : 'Could not add the name. Please try again.');
+      return;
+    }
+    document.getElementById('ratedNameAr').value = '';
+    document.getElementById('ratedNameEn').value = '';
     renderDashboard();
   }
 
@@ -454,8 +475,8 @@
 
   async function clearAllData() {
     const confirmed = window.confirm(lang === 'ar'
-      ? 'سيتم تعطيل دخول الموظفين وحذف ملفاتهم والتقييمات. لا يمكن حذف حسابات تسجيل الدخول من هذه اللوحة. هل تريد المتابعة؟'
-      : 'This removes employee profiles and ratings, blocking app access. Firebase Authentication accounts are not deleted here. Continue?');
+      ? 'سيتم حذف حسابات العمال والتقييمات. ستبقى قائمة الأسماء المراد تقييمها. هل تريد المتابعة؟'
+      : 'This removes worker records and ratings. The rated-name list will remain. Continue?');
     if (!confirmed) return;
     try {
       await FirebaseData.call('clearAllData');
@@ -484,9 +505,11 @@
     document.getElementById('clearAllBtn').textContent = lang === 'ar' ? 'مسح البيانات' : 'Clear Data';
     document.getElementById('namesTitle').textContent = lang === 'ar' ? 'قائمة الأسماء المراد تقييمها' : 'Names Workers Rate';
     document.getElementById('namesBtn').textContent = lang === 'ar' ? 'رفع القائمة' : 'Upload List';
-    document.getElementById('accountsTitle').textContent = lang === 'ar' ? 'حسابات الموظفين (للدخول فقط)' : 'Employee Logins';
-    document.getElementById('addEmpTitle').textContent = lang === 'ar' ? 'ربط حساب موظف' : 'Link Employee Account';
-    document.getElementById('addEmpBtn').textContent = lang === 'ar' ? 'ربط الحساب' : 'Link Account';
+    document.getElementById('addRatedNameTitle').textContent = lang === 'ar' ? 'إضافة اسم للتقييم' : 'Add One Rated Name';
+    document.getElementById('addRatedNameBtn').textContent = lang === 'ar' ? 'إضافة الاسم' : 'Add Name';
+    document.getElementById('accountsTitle').textContent = lang === 'ar' ? 'حسابات العمال' : 'Worker Accounts';
+    document.getElementById('addEmpTitle').textContent = lang === 'ar' ? 'إضافة عامل' : 'Add Worker';
+    document.getElementById('addEmpBtn').textContent = lang === 'ar' ? 'حفظ العامل' : 'Save Worker';
     document.getElementById('filterLabel').textContent = lang === 'ar' ? 'عرض بيانات اسم محدد:' : 'Inspect Name:';
     document.getElementById('resetLabel').textContent = lang === 'ar' ? 'إعادة ضبط تصويت:' : 'Reset Vote:';
     document.getElementById('resetVoteBtn').textContent = lang === 'ar' ? 'إعادة ضبط التصويت' : 'Reset Vote';

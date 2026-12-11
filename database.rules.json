@@ -9,30 +9,26 @@
       }
     },
     "employees": {
-      ".read": "auth != null && root.child('managers').child(auth.uid).val() === true",
+      ".read": true,
       ".write": "auth != null && root.child('managers').child(auth.uid).val() === true",
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || root.child('managers').child(auth.uid).val() === true)",
         ".write": "auth != null && root.child('managers').child(auth.uid).val() === true",
-        ".validate": "!newData.exists() || (newData.hasChildren(['username', 'nameAr', 'nameEn', 'createdAt']) && newData.child('username').isString() && newData.child('nameAr').isString() && newData.child('nameEn').isString() && newData.child('createdAt').isNumber())"
+        ".validate": "!newData.exists() || (newData.hasChildren(['username', 'nameAr', 'nameEn', 'passwordSalt', 'passwordHash', 'createdAt']) && newData.child('username').isString() && newData.child('nameAr').isString() && newData.child('nameEn').isString() && newData.child('passwordSalt').isString() && newData.child('passwordHash').isString() && newData.child('createdAt').isNumber())"
       }
     },
     "names": {
-      ".read": "auth != null && (root.child('employees').child(auth.uid).exists() || root.child('managers').child(auth.uid).val() === true)",
+      ".read": true,
       ".write": "auth != null && root.child('managers').child(auth.uid).val() === true",
       "$nameId": {
         ".validate": "newData.hasChildren(['nameAr', 'nameEn', 'order']) && newData.child('nameAr').isString() && newData.child('nameEn').isString() && newData.child('order').isNumber()"
       }
     },
     "votes": {
-      ".read": "auth != null && root.child('managers').child(auth.uid).val() === true",
-      ".write": "auth != null && root.child('managers').child(auth.uid).val() === true",
+      ".read": true,
+      ".write": true,
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid && root.child('employees').child(auth.uid).exists()",
         "$month": {
-          ".read": "auth != null && ((auth.uid === $uid && root.child('employees').child(auth.uid).exists()) || root.child('managers').child(auth.uid).val() === true)",
-          ".write": "auth != null && (root.child('managers').child(auth.uid).val() === true || (auth.uid === $uid && root.child('employees').child(auth.uid).exists() && !data.exists() && ($month === '0' || $month === '1' || $month === '2' || $month === '3' || $month === '4' || $month === '5' || $month === '6' || $month === '7' || $month === '8' || $month === '9' || $month === '10' || $month === '11'))) ",
-          ".validate": "root.child('managers').child(auth.uid).val() === true || (newData.hasChildren(['entries', 'createdAt']) && newData.child('createdAt').isNumber() && root.child('names').exists())",
+          ".validate": "(auth != null && root.child('managers').child(auth.uid).val() === true) || (newData.hasChildren(['entries', 'createdAt']) && newData.child('createdAt').isNumber() && root.child('names').exists())",
           "entries": {
             "$nameId": {
               ".validate": "root.child('names').child($nameId).exists() && newData.hasChildren(['teamwork', 'hardworking'])",
