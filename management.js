@@ -30,8 +30,8 @@
   async function managementLogin() {
     const u = document.getElementById('managementUserInput').value.trim();
     const p = document.getElementById('managementPassInput').value;
-    const r = await managementShield.attempt(async (remember, turnstileToken) =>
-      FirebaseData.loginManagement(u, p, remember, turnstileToken));
+    const r = await managementShield.attempt(async remember =>
+      FirebaseData.loginManagement(u, p, remember));
     if (!r.ok) return;
     storeCache = r.value;
     managementEnter();
@@ -74,19 +74,13 @@
     const nameAr = document.getElementById('empNameAr').value.trim();
     const nameEn = document.getElementById('empNameEn').value.trim();
     const username = document.getElementById('empUsername').value.trim();
-    const password = document.getElementById('empPassword').value.trim();
+    const uid = document.getElementById('empUid').value.trim();
     const errEl = document.getElementById('addEmpError');
 
-    if ((!nameAr && !nameEn) || !username || !password) {
+    if ((!nameAr && !nameEn) || !username || !uid) {
       errEl.textContent = lang === 'ar'
-        ? 'يرجى إدخال الاسم واسم المستخدم وكلمة المرور.'
-        : 'Please enter name, username, and password.';
-      return;
-    }
-    if (password.length < 12) {
-      errEl.textContent = lang === 'ar'
-        ? 'يجب أن تتكون كلمة المرور من 12 حرفاً على الأقل.'
-        : 'Password must be at least 12 characters.';
+        ? 'يرجى إدخال الاسم واسم المستخدم ومعرّف حساب Firebase.'
+        : 'Enter the name, username, and Firebase Auth UID.';
       return;
     }
 
@@ -96,12 +90,12 @@
         nameAr: nameAr || nameEn,
         nameEn: nameEn || nameAr,
         username,
-        password
+        uid
       });
       storeCache = await FirebaseData.call('getManagementSnapshot');
     } catch (error) {
-      errEl.textContent = error.code === 'functions/already-exists'
-        ? (lang === 'ar' ? 'اسم المستخدم مستخدم بالفعل.' : 'Username already exists.')
+      errEl.textContent = error.code === 'app/already-exists'
+        ? (lang === 'ar' ? 'يوجد ملف لهذا الحساب بالفعل.' : 'A profile already exists for this account.')
         : (lang === 'ar' ? 'تعذر إنشاء الحساب. تحقق من البيانات والاتصال.' : 'Could not create the account. Check the details and connection.');
       return;
     }
@@ -109,11 +103,11 @@
     document.getElementById('empNameAr').value = '';
     document.getElementById('empNameEn').value = '';
     document.getElementById('empUsername').value = '';
-    document.getElementById('empPassword').value = '';
+    document.getElementById('empUid').value = '';
     renderDashboard();
   }
 
-  // reads the txt in the browser, the server checks it again before saving
+  // Parse the uploaded list locally; database rules authorize the write.
   async function uploadNames() {
     const fileInput = document.getElementById('namesFile');
     const msg = document.getElementById('namesMsg');
@@ -132,10 +126,10 @@
       fileInput.value = '';
       say(`تم حفظ ${result.count} اسم.`, `Saved ${result.count} names.`, true);
     } catch (error) {
-      return say(error.code === 'functions/invalid-argument'
+      return say(error.code === 'app/invalid-argument'
         ? 'الملف غير صالح: ' + error.message
         : 'تعذر رفع الأسماء. حاول مرة أخرى.',
-        error.code === 'functions/invalid-argument'
+        error.code === 'app/invalid-argument'
         ? 'Invalid file: ' + error.message
         : 'Could not upload the names. Please try again.');
     }
@@ -382,30 +376,33 @@
     document.getElementById('statsRow').innerHTML = [n, r.length, avg, voters + ' / ' + n].map((v, i) => `<div class="stat"><b>${v}</b><span>${L[i]}</span></div>`).join('');
   }
 
-  // username and/or password of the manager account, saved in the database by the server
+  // Update the signed-in Management Auth account.
   async function changeManagementPassword() {
     const msg = document.getElementById('pwMsg');
     const user = document.getElementById('pwUser').value.trim();
     const o = document.getElementById('pwOld').value, n = document.getElementById('pwNew').value, n2 = document.getElementById('pwNew2').value;
     const say = (ar, en, ok) => { msg.style.color = ok ? '#15803D' : ''; msg.textContent = lang === 'ar' ? ar : en; };
     if (!o) return say('أدخل كلمة المرور الحالية.', 'Enter the current password.');
-    if (n && n.length < 8) return say('كلمة المرور الجديدة قصيرة (8 أحرف على الأقل).', 'New password is too short (8+ characters).');
+    if (n && n.length < 12) return say('كلمة المرور الجديدة قصيرة (12 حرفاً على الأقل).', 'New password is too short (12+ characters).');
     if (n !== n2) return say('تأكيد كلمة المرور غير مطابق.', 'Passwords do not match.');
     if (!n && !user) return say('اكتب اسم مستخدم جديداً أو كلمة مرور جديدة.', 'Enter a new username or a new password.');
     try {
       const result = await FirebaseData.call('changeManagerCredentials', { currentPassword: o, username: user, newPassword: n });
       storeCache.manager = { username: result.username, mustChange: false };
-      FirebaseData.setManagerCreds(result.username, n || o);
     } catch (error) {
       return say(
-        error.code === 'functions/permission-denied'
+        error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential'
           ? 'كلمة المرور الحالية غير صحيحة.'
-          : error.code === 'functions/invalid-argument'
+          : error.code === 'auth/email-already-in-use'
+            ? 'اسم المستخدم مستخدم بالفعل.'
+          : error.code === 'app/invalid-argument'
             ? 'بيانات غير صالحة: ' + error.message
             : 'تعذر حفظ البيانات. حاول مرة أخرى.',
-        error.code === 'functions/permission-denied'
+        error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential'
           ? 'Current password is incorrect.'
-          : error.code === 'functions/invalid-argument'
+          : error.code === 'auth/email-already-in-use'
+            ? 'That username is already in use.'
+          : error.code === 'app/invalid-argument'
             ? 'Invalid details: ' + error.message
             : 'Could not save. Please try again.'
       );
@@ -457,8 +454,8 @@
 
   async function clearAllData() {
     const confirmed = window.confirm(lang === 'ar'
-      ? 'سيتم حذف جميع حسابات الموظفين والتقييمات نهائياً. هل تريد المتابعة؟'
-      : 'This permanently deletes all employee accounts and ratings. Continue?');
+      ? 'سيتم تعطيل دخول الموظفين وحذف ملفاتهم والتقييمات. لا يمكن حذف حسابات تسجيل الدخول من هذه اللوحة. هل تريد المتابعة؟'
+      : 'This removes employee profiles and ratings, blocking app access. Firebase Authentication accounts are not deleted here. Continue?');
     if (!confirmed) return;
     try {
       await FirebaseData.call('clearAllData');
@@ -488,8 +485,8 @@
     document.getElementById('namesTitle').textContent = lang === 'ar' ? 'قائمة الأسماء المراد تقييمها' : 'Names Workers Rate';
     document.getElementById('namesBtn').textContent = lang === 'ar' ? 'رفع القائمة' : 'Upload List';
     document.getElementById('accountsTitle').textContent = lang === 'ar' ? 'حسابات الموظفين (للدخول فقط)' : 'Employee Logins';
-    document.getElementById('addEmpTitle').textContent = lang === 'ar' ? 'إنشاء حساب موظف جديد' : 'Create Employee Account';
-    document.getElementById('addEmpBtn').textContent = lang === 'ar' ? 'إضافة حساب' : 'Add Account';
+    document.getElementById('addEmpTitle').textContent = lang === 'ar' ? 'ربط حساب موظف' : 'Link Employee Account';
+    document.getElementById('addEmpBtn').textContent = lang === 'ar' ? 'ربط الحساب' : 'Link Account';
     document.getElementById('filterLabel').textContent = lang === 'ar' ? 'عرض بيانات اسم محدد:' : 'Inspect Name:';
     document.getElementById('resetLabel').textContent = lang === 'ar' ? 'إعادة ضبط تصويت:' : 'Reset Vote:';
     document.getElementById('resetVoteBtn').textContent = lang === 'ar' ? 'إعادة ضبط التصويت' : 'Reset Vote';

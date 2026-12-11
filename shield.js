@@ -1,4 +1,4 @@
-// Shared login UI helpers. Cloudflare Turnstile verification is enforced server-side.
+// Shared login UI helpers for Firebase Authentication.
 (function() {
   'use strict';
 
@@ -37,23 +37,15 @@
   var TEXT = {
     ar: {
       rem: 'تذكر هذا الجهاز لمدة 30 يوماً',
-      need: 'يرجى إكمال تحقق Cloudflare قبل تسجيل الدخول.',
-      setup: 'تحقق Cloudflare غير مُعد. يرجى إبلاغ الإدارة.',
-      failed: 'تعذر التحقق. حدّث التحقق وحاول مرة أخرى.',
       service: 'تعذر الاتصال بالخدمة. حاول مرة أخرى.',
-      perm: 'الخادم يفتقد صلاحية Token Creator. راجع خطوات الإعداد في README.',
-      deploy: 'دوال الخادم غير منشورة بعد. نفّذ firebase deploy --only functions.',
-      bad: 'اسم المستخدم أو كلمة المرور غير صحيحة.'
+      bad: 'اسم المستخدم أو كلمة المرور غير صحيحة.',
+      access: 'هذا الحساب غير مصرح له بالدخول إلى هذه البوابة.'
     },
     en: {
       rem: 'Remember this device for 30 days',
-      need: 'Complete Cloudflare verification before signing in.',
-      setup: 'Cloudflare verification is not configured. Contact Management.',
-      failed: 'Verification failed. Refresh the challenge and try again.',
       service: 'Unable to reach the service. Please try again.',
-      perm: 'The server is missing the Token Creator role. See the setup steps in the README.',
-      deploy: 'The server functions are not deployed yet. Run firebase deploy --only functions.',
-      bad: 'Invalid username or password.'
+      bad: 'Invalid username or password.',
+      access: 'This account is not authorized for this portal.'
     }
   };
 
@@ -101,22 +93,15 @@
     var error = $(options.err);
     var fields = options.fields.map($);
     var form = button.parentNode;
-    var token = '';
-    var widgetId = null;
     var rememberRow = document.createElement('label');
     var rememberBox = document.createElement('input');
     var rememberText = document.createElement('span');
-    var challenge = document.createElement('div');
-    var siteKey = window.PETROMAINT_TURNSTILE_SITE_KEY;
 
     rememberRow.className = 'pm-rem';
     rememberBox.type = 'checkbox';
     rememberBox.checked = true;
     rememberRow.appendChild(rememberBox);
     rememberRow.appendChild(rememberText);
-    challenge.className = 'pm-turnstile';
-    challenge.setAttribute('aria-live', 'polite');
-    form.insertBefore(challenge, button);
     form.insertBefore(rememberRow, button);
     if (box) box.insertBefore(logoImg('pm-logo-lg'), box.firstChild);
     if (error) error.setAttribute('role', 'alert');
@@ -126,29 +111,7 @@
       if (error) error.textContent = message;
     }
 
-    function resetChallenge() {
-      token = '';
-      if (widgetId !== null && window.turnstile) {
-        try {
-          window.turnstile.reset(widgetId);
-          return true;
-        } catch (resetError) {
-          console.error('Cloudflare Turnstile reset failed.', resetError);
-          showMessage(TEXT[lang()].service);
-        }
-      }
-      return false;
-    }
-
-    function updateText() {
-      var text = TEXT[lang()];
-      rememberText.textContent = text.rem;
-      if (widgetId === null) {
-        challenge.textContent = siteKey
-          ? (lang() === 'ar' ? 'جارٍ تحميل تحقق Cloudflare…' : 'Loading Cloudflare verification…')
-          : text.setup;
-      }
-    }
+    function updateText() { rememberText.textContent = TEXT[lang()].rem; }
 
     fields.forEach(function(field) {
       field.addEventListener('keydown', function(event) {
@@ -159,46 +122,6 @@
       });
     });
 
-    if (siteKey && siteKey.indexOf('REPLACE_') !== 0 && window.turnstile) {
-      try {
-        widgetId = window.turnstile.render(challenge, {
-          sitekey: siteKey,
-          action: 'login',
-          theme: 'light',
-          size: window.innerWidth <= 380 ? 'compact' : 'normal',
-          callback: function(value) {
-            token = value;
-            showMessage('');
-          },
-          'expired-callback': function() {
-            token = '';
-          },
-          'error-callback': function() {
-            token = '';
-            showMessage(TEXT[lang()].failed);
-          },
-          'timeout-callback': function() {
-            token = '';
-            showMessage(TEXT[lang()].failed);
-          }
-        });
-        if (widgetId === null || widgetId === undefined) {
-          throw new Error('Cloudflare Turnstile did not return a widget ID.');
-        }
-      } catch (renderError) {
-        button.disabled = true;
-        challenge.textContent = TEXT[lang()].service;
-        showMessage(TEXT[lang()].service);
-        console.error('Cloudflare Turnstile render failed.', renderError);
-      }
-    } else {
-      button.disabled = true;
-      showMessage(TEXT[lang()].setup);
-      if (siteKey && siteKey.indexOf('REPLACE_') !== 0) {
-        challenge.textContent = TEXT[lang()].service;
-      }
-    }
-
     new MutationObserver(updateText).observe(document.documentElement, {
       attributes: true,
       attributeFilter: ['lang']
@@ -207,15 +130,9 @@
 
     return {
       attempt: async function(check) {
-        if (!token) {
-          showMessage(TEXT[lang()].need);
-          return { ok: false };
-        }
-
-        var currentToken = token;
         button.disabled = true;
         try {
-          var result = await check(rememberBox.checked, currentToken);
+          var result = await check(rememberBox.checked);
           if (result) {
             showMessage('');
             return { ok: true, value: result, remember: rememberBox.checked };
@@ -223,19 +140,17 @@
           showMessage(TEXT[lang()].bad);
           return { ok: false };
         } catch (requestError) {
-          if (requestError && /^auth\/(invalid-credential|wrong-password|user-not-found)$/.test(requestError.code)) {
+          if (requestError && /^auth\/(invalid-credential|invalid-login-credentials|wrong-password|user-not-found)$/.test(requestError.code)) {
             showMessage(TEXT[lang()].bad);
-          } else if (requestError && requestError.code === 'functions/not-found') {
-            showMessage(TEXT[lang()].deploy);
-          } else if (requestError && requestError.code === 'functions/unauthenticated') {
-            showMessage(TEXT[lang()].failed);
+          } else if (requestError && (requestError.code === 'database/permission-denied' || requestError.code === 'PERMISSION_DENIED')) {
+            showMessage(TEXT[lang()].access);
           } else {
             showMessage(TEXT[lang()].service);
           }
           console.error(requestError);
           return { ok: false };
         } finally {
-          button.disabled = !resetChallenge();
+          button.disabled = false;
         }
       }
     };

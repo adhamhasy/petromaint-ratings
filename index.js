@@ -80,8 +80,8 @@
   async function login() {
     const u = document.getElementById('loginUser').value.trim();
     const p = document.getElementById('loginPass').value;
-    const r = await shield.attempt(async (remember, turnstileToken) =>
-      FirebaseData.loginEmployee(u, p, remember, turnstileToken));
+    const r = await shield.attempt(async remember =>
+      FirebaseData.loginEmployee(u, p, remember));
     if (!r.ok) return;
     storeCache = r.value;
     enter(r.value.profile);
@@ -325,7 +325,7 @@
     } catch (error) {
       renderList();
       statusEl.style.color = '#C8102E';
-      statusEl.textContent = error.code === 'functions/already-exists'
+      statusEl.textContent = error.code === 'app/already-exists'
         ? t.alreadyRated
         : i18n[currentLang].serviceError;
       return;

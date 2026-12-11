@@ -13,8 +13,7 @@
   <link rel="stylesheet" href="style.css?v=5" />
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-functions-compat.js"></script>
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script src="firebase-client.js"></script>
 <script src="shield.js?v=2"></script>
@@ -78,13 +77,14 @@
 
     <!-- add employee form -->
     <div class="card no-print">
-      <h2 id="addEmpTitle">إنشاء حساب موظف جديد</h2>
+      <h2 id="addEmpTitle">ربط حساب موظف</h2>
+      <p class="names-hint" data-ar="أنشئ حساب Email/Password أولاً من Firebase Console، ثم أدخل UID الموجود في Authentication → Users." data-en="First create an Email/Password user in Firebase Console, then enter its UID from Authentication → Users.">أنشئ حساب Email/Password أولاً من Firebase Console، ثم أدخل UID الموجود في Authentication → Users.</p>
       <div class="add-form">
         <input type="text" id="empNameAr" placeholder="الاسم بالعربية" />
         <input type="text" id="empNameEn" placeholder="Name in English" />
         <input type="text" id="empUsername" placeholder="اسم المستخدم / Username" />
-        <input type="password" id="empPassword" autocomplete="new-password" placeholder="كلمة المرور / Password (12+)" />
-        <button class="btn-primary" id="addEmpBtn" onclick="addEmployee()">إضافة حساب</button>
+        <input type="text" id="empUid" autocomplete="off" placeholder="Firebase Auth UID" />
+        <button class="btn-primary" id="addEmpBtn" onclick="addEmployee()">ربط الحساب</button>
       </div>
       <div class="error-text" id="addEmpError" style="text-align:start;"></div>
     </div>
@@ -158,7 +158,7 @@
       <div class="add-form pw-form">
         <input type="text" id="pwUser" autocomplete="off" placeholder="اسم المستخدم الجديد (اختياري)" data-ph-ar="اسم المستخدم الجديد (اختياري)" data-ph-en="New username (optional)" />
         <input type="password" id="pwOld" autocomplete="current-password" placeholder="كلمة المرور الحالية" data-ph-ar="كلمة المرور الحالية" data-ph-en="Current password" />
-        <input type="password" id="pwNew" autocomplete="new-password" placeholder="كلمة المرور الجديدة (8 أحرف على الأقل)" data-ph-ar="كلمة المرور الجديدة (8 أحرف على الأقل)" data-ph-en="New password (8+ characters)" />
+        <input type="password" id="pwNew" autocomplete="new-password" placeholder="كلمة المرور الجديدة (12 حرفاً على الأقل)" data-ph-ar="كلمة المرور الجديدة (12 حرفاً على الأقل)" data-ph-en="New password (12+ characters)" />
         <input type="password" id="pwNew2" autocomplete="new-password" placeholder="تأكيد كلمة المرور" data-ph-ar="تأكيد كلمة المرور" data-ph-en="Confirm new password" />
         <button class="btn-primary" onclick="changeManagementPassword()" data-ar="حفظ" data-en="Save">حفظ</button>
       </div>
