@@ -80,7 +80,7 @@
     if ((!nameAr && !nameEn) || !username || !password) {
       errEl.textContent = lang === 'ar'
         ? 'يرجى إدخال الاسم واسم المستخدم وكلمة المرور.'
-        : 'Enter the name, username, and worker password.';
+        : 'Enter the rater name, username, and password.';
       return;
     }
 
@@ -96,7 +96,7 @@
     } catch (error) {
       errEl.textContent = error.code === 'app/invalid-argument'
         ? (lang === 'ar' ? 'بيانات غير صالحة: ' + error.message : 'Invalid details: ' + error.message)
-        : (lang === 'ar' ? 'تعذر حفظ العامل. تحقق من البيانات والاتصال.' : 'Could not save the worker. Check the details and connection.');
+        : (lang === 'ar' ? 'تعذر حفظ المُقيِّم. تحقق من البيانات والاتصال.' : 'Could not save the rater. Check the details and connection.');
       return;
     }
 
@@ -117,7 +117,7 @@
       storeCache = await FirebaseData.call('getManagementSnapshot');
     } catch (error) {
       errorEl.textContent = error.code === 'app/already-exists'
-        ? (lang === 'ar' ? 'هذا الاسم موجود بالفعل.' : 'This rated name already exists.')
+        ? (lang === 'ar' ? 'هذا العامل موجود بالفعل.' : 'This worker is already on the rating list.')
         : error.code === 'app/invalid-argument'
           ? (lang === 'ar' ? 'بيانات غير صالحة: ' + error.message : 'Invalid details: ' + error.message)
           : (lang === 'ar' ? 'تعذرت إضافة الاسم. حاول مرة أخرى.' : 'Could not add the name. Please try again.');
@@ -162,7 +162,7 @@
       await FirebaseData.call('deleteEmployee', { employeeId: empId });
       storeCache = await FirebaseData.call('getManagementSnapshot');
     } catch (error) {
-      window.alert(lang === 'ar' ? 'تعذر حذف الموظف. حاول مرة أخرى.' : 'Could not delete the employee. Please try again.');
+      window.alert(lang === 'ar' ? 'تعذر حذف المُقيِّم. حاول مرة أخرى.' : 'Could not delete the rater. Please try again.');
       return;
     }
     renderDashboard();
@@ -255,7 +255,7 @@
       stats: computeEmployeeStats(emp.id, store.ratings)
     }));
 
-    // the names table: single-criterion hardworking results
+    // Rated worker results use the single hardworking criterion.
     const tbody = document.getElementById('managementTableBody');
     tbody.innerHTML = rowsWithStats.map(({ emp, stats }) => {
       const grade = getGradeLabel(stats.overall);
@@ -270,7 +270,7 @@
       `;
     }).join('');
 
-    // the worker accounts (login only, nobody rates them anymore)
+    // Raters have login accounts and submit the monthly scores.
     document.getElementById('accountsTableBody').innerHTML = store.employees.map(emp => `
         <tr>
           <td><strong>${esc(getEmpName(emp))}</strong></td>
@@ -279,10 +279,10 @@
         </tr>
       `).join('');
     document.getElementById('namesCount').textContent = lang === 'ar'
-      ? `الأسماء الحالية: ${store.names.length}`
-      : `Names in the list: ${store.names.length}`;
+      ? `العمال الحاليون: ${store.names.length}`
+      : `Workers on the rating list: ${store.names.length}`;
 
-    // the "who rated who" log
+    // the "which rater rated which worker" log
     const months = lang === 'ar'
       ? ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر']
       : ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -297,12 +297,12 @@
     const LOG_LIMIT = 500;
     visibleChoices.slice(0, LOG_LIMIT).forEach(r => {
       const rater = store.employees.find(e => e.id === r.raterId);
-      const target = store.names.find(e => e.id === r.targetId);
+      const worker = store.names.find(e => e.id === r.targetId);
       choicesBody.innerHTML += `
         <tr>
           <td>${months[r.monthIndex] || '-'}</td>
           <td><strong>${esc(getEmpName(rater))}</strong></td>
-          <td>${esc(getEmpName(target))}</td>
+          <td>${esc(getEmpName(worker))}</td>
           <td>${choiceLabel(r.hardworking)}</td>
         </tr>
       `;
@@ -387,7 +387,7 @@
     const m = new Date().getMonth(), n = store.employees.length, r = store.ratings;
     const voters = new Set(r.filter(x => x.monthIndex === m).map(x => x.raterId)).size;
     const avg = r.length ? (r.reduce((sum, item) => sum + item.hardworking, 0) / r.length).toFixed(2) : '-';
-    const L = lang === 'ar' ? ['الموظفون', 'إجمالي التقييمات', 'المتوسط العام (من 3)', 'صوّتوا هذا الشهر'] : ['Employees', 'Total ratings', 'Overall average (of 3)', 'Voted this month'];
+    const L = lang === 'ar' ? ['المُقيِّمون', 'إجمالي التقييمات', 'المتوسط العام (من 3)', 'قيّموا هذا الشهر'] : ['Raters', 'Total ratings', 'Overall average (of 3)', 'Rated this month'];
     document.getElementById('statsRow').innerHTML = [n, r.length, avg, voters + ' / ' + n].map((v, i) => `<div class="stat"><b>${v}</b><span>${L[i]}</span></div>`).join('');
   }
 
@@ -444,10 +444,10 @@
   function exportCsv() {
     const s = loadStore();
     const q = v => '"' + String(v ?? '').replace(/^([=+\-@])/, "'$1").replace(/"/g, '""') + '"';
-    const name = id => getEmpName(s.employees.find(e => e.id === id));
-    const nameT = id => getEmpName(s.names.find(e => e.id === id));
-    const rows = [['Month', 'Rater', 'Rated name', 'Hardworking']].concat(
-      s.ratings.map(r => [r.monthIndex + 1, name(r.raterId), nameT(r.targetId), r.hardworking]));
+    const raterName = id => getEmpName(s.employees.find(e => e.id === id));
+    const workerName = id => getEmpName(s.names.find(e => e.id === id));
+    const rows = [['Month', 'Rater', 'Worker', 'Hardworking']].concat(
+      s.ratings.map(r => [r.monthIndex + 1, raterName(r.raterId), workerName(r.targetId), r.hardworking]));
     const blob = new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -469,8 +469,8 @@
 
   async function clearAllData() {
     const confirmed = window.confirm(lang === 'ar'
-      ? 'سيتم حذف حسابات العمال والتقييمات. ستبقى قائمة الأسماء المراد تقييمها. هل تريد المتابعة؟'
-      : 'This removes worker records and ratings. The rated-name list will remain. Continue?');
+      ? 'سيتم حذف حسابات المقيمين والتقييمات. ستبقى قائمة العمال المراد تقييمهم. هل تريد المتابعة؟'
+      : 'This removes rater accounts and ratings. The worker list will remain. Continue?');
     if (!confirmed) return;
     try {
       await FirebaseData.call('clearAllData');
@@ -497,26 +497,26 @@
     document.getElementById('managementLogoutBtn').textContent = lang === 'ar' ? 'تسجيل خروج' : 'Logout';
     document.getElementById('exportBtn').textContent = lang === 'ar' ? 'تصدير JSON' : 'Export JSON';
     document.getElementById('clearAllBtn').textContent = lang === 'ar' ? 'مسح البيانات' : 'Clear Data';
-    document.getElementById('namesTitle').textContent = lang === 'ar' ? 'قائمة الأسماء المراد تقييمها' : 'Names Workers Rate';
+    document.getElementById('namesTitle').textContent = lang === 'ar' ? 'قائمة العمال المراد تقييمهم' : 'Workers to Rate';
     document.getElementById('namesBtn').textContent = lang === 'ar' ? 'رفع القائمة' : 'Upload List';
-    document.getElementById('addRatedNameTitle').textContent = lang === 'ar' ? 'إضافة اسم للتقييم' : 'Add One Rated Name';
-    document.getElementById('addRatedNameBtn').textContent = lang === 'ar' ? 'إضافة الاسم' : 'Add Name';
-    document.getElementById('accountsTitle').textContent = lang === 'ar' ? 'حسابات العمال' : 'Worker Accounts';
-    document.getElementById('addEmpTitle').textContent = lang === 'ar' ? 'إضافة عامل' : 'Add Worker';
-    document.getElementById('addEmpBtn').textContent = lang === 'ar' ? 'حفظ العامل' : 'Save Worker';
-    document.getElementById('filterLabel').textContent = lang === 'ar' ? 'عرض بيانات اسم محدد:' : 'Inspect Name:';
-    document.getElementById('resetLabel').textContent = lang === 'ar' ? 'إعادة ضبط تصويت:' : 'Reset Vote:';
+    document.getElementById('addRatedNameTitle').textContent = lang === 'ar' ? 'إضافة عامل للتقييم' : 'Add a Worker to Rate';
+    document.getElementById('addRatedNameBtn').textContent = lang === 'ar' ? 'إضافة العامل' : 'Add Worker';
+    document.getElementById('accountsTitle').textContent = lang === 'ar' ? 'حسابات المقيمين' : 'Rater Accounts';
+    document.getElementById('addEmpTitle').textContent = lang === 'ar' ? 'إضافة مُقيِّم' : 'Add Rater';
+    document.getElementById('addEmpBtn').textContent = lang === 'ar' ? 'حفظ المُقيِّم' : 'Save Rater';
+    document.getElementById('filterLabel').textContent = lang === 'ar' ? 'عرض نتائج عامل محدد:' : 'Show results for worker:';
+    document.getElementById('resetLabel').textContent = lang === 'ar' ? 'إعادة ضبط تقييم مُقيِّم:' : 'Reset rater ratings:';
     document.getElementById('resetVoteBtn').textContent = lang === 'ar' ? 'إعادة ضبط التصويت' : 'Reset Vote';
-    document.getElementById('yearBarTitle').textContent = lang === 'ar' ? 'رسم السنة الكاملة: متوسط التقييم لكل اسم (من 3)' : 'Full Year Graph: Average Score per Name (out of 3)';
+    document.getElementById('yearBarTitle').textContent = lang === 'ar' ? 'رسم السنة الكاملة: متوسط تقييم كل عامل (من 3)' : 'Full Year Graph: Average Score per Worker (out of 3)';
     document.getElementById('yearTrendTitle').textContent = lang === 'ar' ? 'رسم السنة الكاملة: تطور الأداء عبر الأشهر (يناير – ديسمبر)' : 'Full Year Graph: Monthly Trend (Jan – Dec)';
     document.getElementById('allMonthsTitle').textContent = lang === 'ar' ? 'رسم بياني مستقل لكل شهر (يناير – ديسمبر)' : 'Individual Graph for Each Month (Jan – Dec)';
     document.getElementById('choicesTitle').textContent = lang === 'ar' ? 'سجل الاختيارات (من اختار ماذا)' : 'Rating Choices Log (Who Chose What)';
     document.getElementById('thMonth').textContent = lang === 'ar' ? 'الشهر' : 'Month';
     document.getElementById('thRater').textContent = lang === 'ar' ? 'المُقيِّم (من اختار)' : 'Rater (Who Chose)';
-    document.getElementById('thTarget').textContent = lang === 'ar' ? 'المُقيَّم (الزميل)' : 'Rated Coworker';
+    document.getElementById('thTarget').textContent = lang === 'ar' ? 'العامل' : 'Worker';
     document.getElementById('thChoiceHard').textContent = lang === 'ar' ? 'الاجتهاد في العمل' : 'Hardworking';
-    document.getElementById('tableTitle').textContent = lang === 'ar' ? 'الأسماء والتقدير السنوي' : 'Names & Yearly Grade';
-    document.getElementById('thName').textContent = lang === 'ar' ? 'الاسم' : 'Name';
+    document.getElementById('tableTitle').textContent = lang === 'ar' ? 'العمال والتقدير السنوي' : 'Workers & Yearly Grade';
+    document.getElementById('thName').textContent = lang === 'ar' ? 'العامل' : 'Worker';
     document.getElementById('thCount').textContent = lang === 'ar' ? 'عدد التقييمات' : 'Ratings';
     document.getElementById('thHard').textContent = lang === 'ar' ? 'الاجتهاد' : 'Hardworking';
     document.getElementById('thAvg').textContent = lang === 'ar' ? 'متوسط السنة' : 'Yearly Avg';

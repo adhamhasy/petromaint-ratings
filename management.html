@@ -24,7 +24,7 @@
 <div class="site-utility" aria-label="Petromaint portal navigation">
   <a class="utility-brand" href="https://www.petromaint.net/" target="_blank" rel="noopener">PETROMAINT</a>
   <nav class="utility-links" aria-label="Portal">
-    <a href="index.html" data-ar="بوابة الموظفين" data-en="Employee Portal">بوابة الموظفين</a>
+    <a href="index.html" data-ar="بوابة المقيمين" data-en="Rater Portal">بوابة المقيمين</a>
     <a class="active" href="management.html" data-ar="بوابة الإدارة" data-en="Management">بوابة الإدارة</a>
   </nav>
 </div>
@@ -69,9 +69,9 @@
   <div id="managementDashboardView" style="display:none;">
     <div class="stats" id="statsRow"></div>
 
-    <!-- names txt upload: this is the list workers rate -->
+    <!-- Names of workers who will be rated -->
     <div class="card no-print">
-      <h2 id="namesTitle">قائمة الأسماء المراد تقييمها</h2>
+      <h2 id="namesTitle">قائمة العمال المراد تقييمهم</h2>
       <div class="names-form">
         <input type="file" id="namesFile" accept=".txt,text/plain" />
         <button class="btn-primary" id="namesBtn" onclick="uploadNames()">رفع القائمة</button>
@@ -83,7 +83,7 @@
     </div>
 
     <div class="card no-print">
-      <h2 id="addRatedNameTitle">إضافة اسم للتقييم</h2>
+      <h2 id="addRatedNameTitle">إضافة عامل للتقييم</h2>
       <div class="add-form">
         <input type="text" id="ratedNameAr" placeholder="الاسم بالعربية" data-ph-ar="الاسم بالعربية" data-ph-en="Name in Arabic" maxlength="120" />
         <input type="text" id="ratedNameEn" placeholder="Name in English" data-ph-ar="الاسم بالإنجليزية" data-ph-en="Name in English" maxlength="120" />
@@ -92,28 +92,28 @@
       <div class="error-text" id="addRatedNameError" role="status" style="text-align:start;"></div>
     </div>
 
-    <!-- add employee form -->
+    <!-- Add a rater account -->
     <div class="card no-print">
-      <h2 id="addEmpTitle">إضافة عامل</h2>
-      <p class="names-hint" data-ar="يُحفظ حساب العامل في قاعدة البيانات. هذا تسجيل دخول بسيط وليس بديلاً آمناً عن Firebase Authentication." data-en="Worker accounts are stored in the database. This simple login is not a secure replacement for Firebase Authentication.">يُحفظ حساب العامل في قاعدة البيانات. هذا تسجيل دخول بسيط وليس بديلاً آمناً عن Firebase Authentication.</p>
+      <h2 id="addEmpTitle">إضافة مُقيِّم</h2>
+      <p class="names-hint" data-ar="يُحفظ حساب المُقيِّم في قاعدة البيانات. هذا تسجيل دخول بسيط وليس بديلاً آمناً عن Firebase Authentication." data-en="Rater accounts are stored in the database. This simple login is not a secure replacement for Firebase Authentication.">يُحفظ حساب المُقيِّم في قاعدة البيانات. هذا تسجيل دخول بسيط وليس بديلاً آمناً عن Firebase Authentication.</p>
       <div class="add-form">
-        <input type="text" id="empNameAr" placeholder="الاسم بالعربية" />
-        <input type="text" id="empNameEn" placeholder="Name in English" />
-        <input type="text" id="empUsername" placeholder="اسم المستخدم / Username" />
-        <input type="password" id="empPassword" autocomplete="new-password" placeholder="كلمة مرور العامل / Worker password (6+)" />
-        <button class="btn-primary" id="addEmpBtn" onclick="addEmployee()">حفظ العامل</button>
+        <input type="text" id="empNameAr" placeholder="اسم المُقيِّم بالعربية" data-ph-ar="اسم المُقيِّم بالعربية" data-ph-en="Rater name in Arabic" />
+        <input type="text" id="empNameEn" placeholder="اسم المُقيِّم بالإنجليزية" data-ph-ar="اسم المُقيِّم بالإنجليزية" data-ph-en="Rater name in English" />
+        <input type="text" id="empUsername" placeholder="اسم المستخدم / Username" data-ph-ar="اسم المستخدم" data-ph-en="Username" />
+        <input type="password" id="empPassword" autocomplete="new-password" placeholder="كلمة مرور المُقيِّم / Rater password (6+)" data-ph-ar="كلمة مرور المُقيِّم (6 أحرف فأكثر)" data-ph-en="Rater password (6+)" />
+        <button class="btn-primary" id="addEmpBtn" onclick="addEmployee()">حفظ المُقيِّم</button>
       </div>
       <div class="error-text" id="addEmpError" style="text-align:start;"></div>
     </div>
 
-    <!-- filter by employee, reset someone's vote -->
+    <!-- Filter by rated worker, reset a rater's vote -->
     <div class="toolbar">
       <div>
-        <strong id="filterLabel">عرض بيانات اسم محدد:</strong>
+        <strong id="filterLabel">عرض نتائج عامل محدد:</strong>
         <select id="employeeFilter" onchange="renderDashboard()"></select>
       </div>
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <strong id="resetLabel">إعادة ضبط تصويت:</strong>
+        <strong id="resetLabel">إعادة ضبط تقييم مُقيِّم:</strong>
         <select id="resetVoterSelect"></select>
         <select id="resetMonthSelect">
           <option value="0">يناير / Jan</option>
@@ -159,7 +159,7 @@
           <tr>
             <th id="thMonth">الشهر</th>
             <th id="thRater">المُقيِّم (من اختار)</th>
-            <th id="thTarget">المُقيَّم (الزميل)</th>
+            <th id="thTarget">العامل</th>
             <th id="thChoiceHard">الاجتهاد في العمل</th>
           </tr>
         </thead>
@@ -181,9 +181,9 @@
       <div class="error-text" id="pwMsg" role="status" style="text-align:start;"></div>
     </div>
 
-    <!-- names table -->
+    <!-- Rated worker statistics -->
     <div class="card">
-      <h2 id="tableTitle">الأسماء والتقدير السنوي</h2>
+      <h2 id="tableTitle">العمال والتقدير السنوي</h2>
       <table>
         <thead>
           <tr>
@@ -198,12 +198,12 @@
       </table>
     </div>
 
-    <!-- worker logins -->
+    <!-- Rater accounts -->
     <div class="card">
-      <h2 id="accountsTitle">حسابات الموظفين (للدخول فقط)</h2>
+      <h2 id="accountsTitle">حسابات المقيمين</h2>
       <table>
         <thead>
-          <tr><th>الموظف / Employee</th><th>اسم المستخدم / Username</th><th>حذف / Delete</th></tr>
+          <tr><th>المُقيِّم / Rater</th><th>اسم المستخدم / Username</th><th>حذف / Delete</th></tr>
         </thead>
         <tbody id="accountsTableBody"></tbody>
       </table>
@@ -211,6 +211,6 @@
   </div>
 </div>
 
-<script src="management.js?v=8"></script>
+<script src="management.js?v=9"></script>
 </body>
 </html>
