@@ -3,9 +3,9 @@
 
 :root {
   --navy: #030f21; --navy-2: #0b2a52; --blue: #2f65a1; --yellow: #eddc2c; --red: #cc1f25;
-  --accent: var(--red); --bg: #f1f4f9; --card: #fff; --text: #0f1b2d; --muted: #5b6b82;
-  --border: #dbe2ec; --success: #15803d; --radius: 14px;
-  --shadow: 0 1px 2px rgba(3,15,33,.05), 0 8px 24px rgba(3,15,33,.07);
+  --accent: var(--red); --bg: #fff; --card: #fff; --text: #0f1b2d; --muted: #5b6b82;
+  --border: #d6dbe2; --success: #15803d; --radius: 3px;
+  --shadow: 0 1px 3px rgba(3,15,33,.06);
 }
 
 /* basics */
@@ -30,7 +30,7 @@ code { background: #eef2f7; padding: 2px 6px; border-radius: 6px; }
 /* Petromaint-inspired navy portal header */
 .site-utility {
   min-height: 36px; display: flex; align-items: center; justify-content: space-between;
-  gap: 16px; padding: 6px clamp(14px, 4vw, 48px); background: #07172f;
+  gap: 16px; padding: 6px clamp(14px, 4vw, 48px); background: #030f21;
   color: #dbe7f5; border-bottom: 1px solid rgba(255,255,255,.08);
 }
 .utility-brand { color: #fff; text-decoration: none; font-size: .78rem; font-weight: 800; letter-spacing: .12em; }
@@ -43,11 +43,12 @@ code { background: #eef2f7; padding: 2px 6px; border-radius: 6px; }
 header {
   position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; align-items: center;
   justify-content: space-between; gap: 10px; padding: max(10px, env(safe-area-inset-top)) clamp(14px, 4vw, 48px) 10px;
-  background: #0b2a52; color: #fff;
-  border-bottom: 4px solid var(--yellow);
-  box-shadow: 0 8px 22px rgba(3,15,33,.16);
+  background: #06172e; color: #fff;
+  border-bottom: 1px solid rgba(255,255,255,.12);
+  box-shadow: 0 3px 12px rgba(3,15,33,.14);
 }
-.brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.brand > div { min-width: 0; }
 .brand h1, .brand strong { margin: 0; font-size: 1.08rem; line-height: 1.3; }
 #subTitle { display: block; margin-top: 3px; font-size: .76rem; color: #b9c4d6; letter-spacing: .04em; }
 .header-actions, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -67,6 +68,12 @@ header {
 .pm-tile { flex: none; display: grid; place-items: center; width: 68px; height: 68px; }
 .pm-logo { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 3px 8px rgba(0,0,0,.22)); }
 .pm-logo-lg { display: block; width: 96px; height: 96px; object-fit: contain; margin: 0 auto 12px; border-radius: 20px; box-shadow: 0 6px 22px rgba(3,15,33,.35); }
+
+/* Corporate-style page title band and plain white content area */
+.page-banner { background: #333; color: #fff; }
+.page-banner-inner { max-width: 1180px; margin: 0 auto; padding: 18px 20px 16px; }
+.page-banner h2 { margin: 0; color: #fff; font-size: 1.2rem; letter-spacing: .07em; text-transform: uppercase; }
+.page-banner p { margin: 8px 0 0; color: #d2d5da; font-size: .78rem; }
 
 /* buttons + inputs */
 .primary-btn, .btn-primary, .submit-btn { border: 0; color: #fff; font-weight: 700; border-radius: 10px; transition: background .15s, transform .05s; }
@@ -88,7 +95,7 @@ input:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgb
 .container.wide { max-width: 1180px; }
 .login-box {
   max-width: 420px; margin: 40px auto; padding: 28px; background: var(--card);
-  border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow);
+  border: 1px solid var(--border); border-radius: 3px; box-shadow: var(--shadow);
   position: relative; overflow: hidden;
 }
 .login-box::before {
@@ -172,13 +179,15 @@ th { background: #f8fafc; color: var(--navy); }
   .utility-brand { font-size: .72rem; }
   .utility-links a { font-size: .72rem; padding: 4px 7px; }
   header { position: static; padding: 10px 14px; }
-  .brand { flex: 1 1 100%; }
-  .brand h1, .brand strong { font-size: 1rem; }
-  .pm-tile { width: 56px; height: 56px; }
+  .brand { flex: 1 1 100%; gap: 8px; }
+  .brand h1, .brand strong { font-size: .9rem; }
+  .pm-tile { width: 46px; height: 46px; }
+  .brand .lang-toggle { width: 38px; height: 38px; min-width: 38px; min-height: 38px; margin-inline-start: 4px; }
   .header-actions { width: auto; display: flex; flex: 0 0 auto; margin-inline-start: auto; }
   .actions { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
-  .actions .lang-toggle { grid-column: 1 / -1; justify-self: end; }
   .hdr-btn, .btn, .btn-primary, .primary-btn, .submit-btn, .btn-sm-reset, .btn-sm-del { min-height: 44px; }
+  .page-banner-inner { padding: 16px 16px 14px; }
+  .page-banner h2 { font-size: 1.05rem; }
   .container { margin: 14px auto; padding: 0 12px 48px; }
   .login-box { margin: 14px auto; padding: 20px; }
   .card { padding: 14px; }

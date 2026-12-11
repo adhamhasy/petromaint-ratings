@@ -10,7 +10,7 @@
   <link rel="apple-touch-icon" href="logo.png" />
   <title>Petromaint Management | لوحة الإدارة والتقارير</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <link rel="stylesheet" href="style.css?v=5" />
+  <link rel="stylesheet" href="style.css?v=7" />
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-database-compat.js"></script>
@@ -33,6 +33,7 @@
   <div class="brand">
     <span class="pm-tile" data-pm-logo></span>
     <strong id="managementTitle">بتـرومنت | لوحة الإدارة والتقارير</strong>
+    <button class="btn lang-toggle" id="managementLangBtn" onclick="toggleLang()" aria-label="Switch language to English">EN</button>
   </div>
   <div class="actions">
     <button class="btn pm-auth-only" onclick="window.print()" data-ar="طباعة" data-en="Print">طباعة</button>
@@ -40,9 +41,15 @@
     <button class="btn" id="exportBtn" onclick="exportJson()" style="display:none;">تصدير JSON</button>
     <button class="btn btn-danger" id="clearAllBtn" onclick="clearAllData()" style="display:none;">مسح البيانات</button>
     <button class="btn" id="managementLogoutBtn" onclick="managementLogout()" style="display:none;">تسجيل خروج</button>
-    <button class="btn lang-toggle" id="managementLangBtn" onclick="toggleLang()" aria-label="Switch language to English">EN</button>
   </div>
 </header>
+
+<section class="page-banner">
+  <div class="page-banner-inner">
+    <h2 data-ar="لوحة الإدارة والتقارير" data-en="Management & Reports">لوحة الإدارة والتقارير</h2>
+    <p><span data-ar="الرئيسية" data-en="Home">الرئيسية</span> / <span data-ar="الإدارة" data-en="Management">الإدارة</span></p>
+  </div>
+</section>
 
 <div class="container wide">
   <div id="managementLoginView" class="login-box">

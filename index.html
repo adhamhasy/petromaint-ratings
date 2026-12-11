@@ -9,7 +9,7 @@
   <link rel="icon" href="logo.png" />
   <link rel="apple-touch-icon" href="logo.png" />
   <title>Petromaint | تقييم الأداء الشهري</title>
-  <link rel="stylesheet" href="style.css?v=5" />
+  <link rel="stylesheet" href="style.css?v=7" />
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-database-compat.js"></script>
@@ -35,12 +35,19 @@
       <h1 id="appTitle">بتـرومنت | تقييم الأسماء الشهري</h1>
       <span id="subTitle">PETROMAINT • بوابة الموظفين</span>
     </div>
+    <button class="hdr-btn lang-toggle" id="langToggle" onclick="toggleLanguage()" aria-label="Switch language to English">EN</button>
   </div>
   <div class="header-actions">
     <button class="hdr-btn" id="logoutBtn" onclick="logout()" style="display:none;">تسجيل خروج</button>
-    <button class="hdr-btn lang-toggle" id="langToggle" onclick="toggleLanguage()" aria-label="Switch language to English">EN</button>
   </div>
 </header>
+
+<section class="page-banner">
+  <div class="page-banner-inner">
+    <h2 data-ar="تقييم الأداء الشهري" data-en="Monthly Performance Ratings">تقييم الأداء الشهري</h2>
+    <p><span data-ar="الرئيسية" data-en="Home">الرئيسية</span> / <span data-ar="بوابة الموظفين" data-en="Employee Portal">بوابة الموظفين</span></p>
+  </div>
+</section>
 
 <div class="container">
   <div id="loginView" class="login-box">
