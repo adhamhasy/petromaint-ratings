@@ -18,9 +18,9 @@ The site uses Firebase Authentication and Realtime Database directly from the br
    }
    ```
 
-   The console owner can edit this allowlist; browser users cannot. Management signs in with the username and password from step 4.
+   The console owner can edit this allowlist; browser users cannot. Management can sign in with either the username or the full Firebase email and password from step 4.
 6. Existing employee Auth accounts and their `employees`, `names`, and `votes` data can remain in place. The previous database-stored `manager` username/password is no longer used. Create a replacement Management Auth account and allowlist it as above.
-7. To add an employee, create an Email/Password user in **Authentication → Users → Add user**. Use `USERNAME@aasah-d868b.firebaseapp.com` as the email and a strong password of at least 12 characters. Copy the new UID, then sign in to Management and link that UID with the employee's username and names. The browser cannot safely create another user's Auth account without a trusted backend.
+7. To add an employee, create an Email/Password user in **Authentication → Users → Add user**. Use `USERNAME@aasah-d868b.firebaseapp.com` as the email and a strong password of at least 12 characters. Copy the new UID, then sign in to Management and link that UID with the employee's username and names. Employees can sign in with either their username or full Firebase email. The browser cannot safely create another user's Auth account without a trusted backend.
 8. The existing GitHub Pages workflow publishes the site when changes are pushed to `main`. No Firebase backend deployment is required.
 
 ## Security And Limits

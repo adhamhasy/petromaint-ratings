@@ -476,7 +476,7 @@
       lang === 'ar' ? 'Switch language to English' : 'تغيير اللغة إلى العربية');
     document.getElementById('managementTitle').textContent = lang === 'ar' ? 'بتـرومنت | لوحة الإدارة والتقارير' : 'Petromaint Management | Ratings & Reports';
     document.getElementById('managementLoginHeading').textContent = lang === 'ar' ? 'تسجيل دخول الإدارة' : 'Management Sign In';
-    document.getElementById('managementUserLabel').textContent = lang === 'ar' ? 'اسم مستخدم الإدارة' : 'Management Username';
+    document.getElementById('managementUserLabel').textContent = lang === 'ar' ? 'البريد الإلكتروني أو اسم المستخدم' : 'Email or username';
     document.getElementById('managementPassLabel').textContent = lang === 'ar' ? 'كلمة مرور الإدارة' : 'Management Password';
     document.getElementById('managementLoginBtn').textContent = lang === 'ar' ? 'دخول' : 'Sign In';
     document.getElementById('managementLogoutBtn').textContent = lang === 'ar' ? 'تسجيل خروج' : 'Logout';

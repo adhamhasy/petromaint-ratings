@@ -34,6 +34,11 @@
     return normalizeUsername(username) + '@' + window.PETROMAINT_FIREBASE_CONFIG.projectId + '.firebaseapp.com';
   }
 
+  function emailForSignIn(identifier) {
+    const value = String(identifier || '').trim();
+    return value.includes('@') ? value : emailFor(value);
+  }
+
   function appError(code, message) {
     const error = new Error(message);
     error.code = code;
@@ -83,7 +88,7 @@
     await auth.setPersistence(remember
       ? firebase.auth.Auth.Persistence.LOCAL
       : firebase.auth.Auth.Persistence.SESSION);
-    const credential = await auth.signInWithEmailAndPassword(emailFor(username), password);
+    const credential = await auth.signInWithEmailAndPassword(emailForSignIn(username), password);
     return credential.user;
   }
 
