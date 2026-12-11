@@ -37,12 +37,13 @@ function requireUser(request) {
   return request.auth;
 }
 
-function requireManagement(request) {
-  const user = requireUser(request);
-  if (user.token.management !== true) {
+async function requireManagement(request) {
+  if (request.auth && request.auth.token.management === true) return;
+  const creds = request.data && request.data.managerAuth;
+  const result = creds ? await checkManager(creds.username, creds.password) : 'bad';
+  if (result !== 'ok') {
     throw new HttpsError('permission-denied', 'Management access is required.');
   }
-  return user;
 }
 
 function cleanText(value, field, maxLength) {
@@ -159,31 +160,37 @@ async function loadManager() {
   return record;
 }
 
-exports.managerLogin = onCall(async request => {
-  const username = String(request.data.username || '').trim().toLowerCase();
-  const password = typeof request.data.password === 'string' ? request.data.password : '';
-  if (!username || !password || password.length > 128) return { ok: false };
+// checks a username + password against the manager record, with a lockout
+// returns 'ok', 'bad' or 'locked'
+async function checkManager(rawUsername, rawPassword) {
+  const username = String(rawUsername || '').trim().toLowerCase();
+  const password = typeof rawPassword === 'string' ? rawPassword : '';
+  if (!username || !password || password.length > 128) return 'bad';
 
   const lock = (await managerLockRef.get()).val() || {};
-  if (lock.until && lock.until > Date.now()) return { ok: false, locked: true };
+  if (lock.until && lock.until > Date.now()) return 'locked';
 
   const manager = await loadManager();
-  // run the hash either way so a wrong username takes as long as a wrong password
+  // hash either way so a wrong username takes as long as a wrong password
   const passwordOk = passwordMatches(password, manager);
   if (!(passwordOk && username === manager.username)) {
     const fails = (lock.until && lock.until <= Date.now() ? 0 : lock.fails || 0) + 1;
     await managerLockRef.set(fails >= MAX_MANAGER_FAILS
       ? { fails: 0, until: Date.now() + MANAGER_LOCK_MS }
       : { fails });
-    return { ok: false };
+    return 'bad';
   }
-  await managerLockRef.remove();
-  const token = await auth.createCustomToken(MANAGER_UID, { management: true });
-  return { ok: true, token };
+  if (lock.fails || lock.until) await managerLockRef.remove();
+  return 'ok';
+}
+
+exports.managerLogin = onCall(async request => {
+  const result = await checkManager(request.data.username, request.data.password);
+  return { ok: result === 'ok', locked: result === 'locked' };
 });
 
 exports.changeManagerCredentials = onCall(async request => {
-  requireManagement(request);
+  await requireManagement(request);
   const currentPassword = typeof request.data.currentPassword === 'string' ? request.data.currentPassword : '';
   const manager = await loadManager();
   if (!currentPassword || !passwordMatches(currentPassword, manager)) {
@@ -261,7 +268,7 @@ exports.getEmployeeSnapshot = onCall(async request => {
 });
 
 exports.getManagementSnapshot = onCall(async request => {
-  requireManagement(request);
+  await requireManagement(request);
   const [employeeSnapshot, nameSnapshot, voteSnapshot] = await Promise.all([employees.get(), names.get(), votes.get()]);
   const nameList = normalizeNames(nameSnapshot.val());
   const manager = await loadManager();
@@ -275,7 +282,7 @@ exports.getManagementSnapshot = onCall(async request => {
 
 // Management uploads the txt: replaces the whole list of names workers rate
 exports.setNames = onCall(async request => {
-  requireManagement(request);
+  await requireManagement(request);
   const newNames = parseNameLines(request.data.lines);
   const clearVotes = request.data.clearVotes === true;
 
@@ -300,7 +307,7 @@ exports.setNames = onCall(async request => {
 });
 
 exports.createEmployee = onCall(async request => {
-  requireManagement(request);
+  await requireManagement(request);
   const username = normalizeUsername(request.data.username);
   const nameAr = cleanText(request.data.nameAr || request.data.nameEn, 'Employee name', 120);
   const nameEn = cleanText(request.data.nameEn || request.data.nameAr, 'Employee name', 120);
@@ -387,7 +394,7 @@ exports.submitRatings = onCall(async request => {
 });
 
 exports.resetVote = onCall(async request => {
-  requireManagement(request);
+  await requireManagement(request);
   const raterId = cleanText(request.data.raterId, 'Employee', 128);
   const monthIndex = request.data.monthIndex;
   if (!Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11) {
@@ -408,7 +415,7 @@ async function removeEmployeeData(employeeId) {
 }
 
 exports.deleteEmployee = onCall(async request => {
-  requireManagement(request);
+  await requireManagement(request);
   const employeeId = cleanText(request.data.employeeId, 'Employee', 128);
   if (employeeId === request.auth.uid) {
     throw new HttpsError('failed-precondition', 'The signed-in Management account cannot be deleted here.');
@@ -418,7 +425,7 @@ exports.deleteEmployee = onCall(async request => {
 });
 
 exports.clearAllData = onCall(async request => {
-  requireManagement(request);
+  await requireManagement(request);
   const [employeeSnapshot, authUsers] = await Promise.all([
     employees.get(),
     (async () => {

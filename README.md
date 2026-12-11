@@ -21,10 +21,4 @@ Workers no longer rate each other. Management uploads a `.txt` file on the Manag
 
 ## Manager account
 
-The manager login is stored in the Realtime Database (`manager`: username plus a salted scrypt hash, never the plain password). First login is `he` / `he`, created automatically, and the dashboard warns until it is changed. Change the username and password in the "Management login" card. After 5 wrong tries the server locks manager login for 15 minutes. The Cloud Functions service account needs the **Service Account Token Creator** role so the server can issue the login token:
-
-```sh
-gcloud iam service-accounts add-iam-policy-binding PROJECT_NUMBER-compute@developer.gserviceaccount.com \
-  --member="serviceAccount:PROJECT_NUMBER-compute@developer.gserviceaccount.com" \
-  --role="roles/iam.serviceAccountTokenCreator"
-```
+The manager login is stored in the Realtime Database (`manager`: username plus a salted scrypt hash, never the plain password). First login is `he` / `he`, created automatically, and the dashboard warns until it is changed. Change the username and password in the "Management login" card. There is no token step: the dashboard sends the username and password with each request and the Cloud Functions check them. After 5 wrong tries the server locks manager login for 15 minutes. "Remember this device" keeps the login in that browser's storage, so only tick it on your own device.

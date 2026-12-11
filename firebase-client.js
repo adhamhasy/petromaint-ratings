@@ -30,9 +30,35 @@
     return normalized + '@' + window.PETROMAINT_FIREBASE_CONFIG.projectId + '.firebaseapp.com';
   }
 
+  // the manager has no Firebase Auth session: the username and password are
+  // sent with each request and the server checks them against the database
+  let managerCreds = null;
+  const MGR_KEY = 'pm-manager';
+
+  function storeCreds(creds, remember) {
+    try {
+      sessionStorage.removeItem(MGR_KEY);
+      localStorage.removeItem(MGR_KEY);
+      if (creds) (remember ? localStorage : sessionStorage).setItem(MGR_KEY, JSON.stringify(creds));
+    } catch (e) { /* storage blocked: login just won't be remembered */ }
+  }
+  function readCreds() {
+    try {
+      return JSON.parse(sessionStorage.getItem(MGR_KEY) || localStorage.getItem(MGR_KEY));
+    } catch (e) { return null; }
+  }
+  // after the manager changes the login, keep the saved copy in step
+  function setManagerCreds(username, password) {
+    const remembered = !!localStorage.getItem(MGR_KEY);
+    managerCreds = { username: username, password: password };
+    storeCreds(managerCreds, remembered);
+  }
+
   async function call(name, data) {
     initialize();
-    const result = await functions.httpsCallable(name)(data || {});
+    const payload = Object.assign({}, data || {});
+    if (managerCreds && name !== 'verifyTurnstile' && !payload.managerAuth) payload.managerAuth = managerCreds;
+    const result = await functions.httpsCallable(name)(payload);
     return result.data;
   }
 
@@ -63,27 +89,39 @@
     }
   }
 
-  // manager login is checked against the account stored in the database,
-  // the server answers with a token that carries the management role
+  // manager login: the server checks the details against the database
   async function loginManagement(username, password, remember, turnstileToken) {
     initialize();
     await verifyTurnstile(turnstileToken);
-    const result = await call('managerLogin', { username: String(username || '').trim(), password: password });
+    const creds = { username: String(username || '').trim(), password: password };
+    const result = await call('managerLogin', creds);
     if (!result || result.ok !== true) return null;
-    await auth.setPersistence(remember
-      ? firebase.auth.Auth.Persistence.LOCAL
-      : firebase.auth.Auth.Persistence.SESSION);
-    await auth.signInWithCustomToken(result.token);
+    managerCreds = creds;
+    storeCreds(creds, remember);
     try {
       return await call('getManagementSnapshot');
     } catch (error) {
-      await auth.signOut();
+      managerCreds = null;
+      storeCreds(null);
       throw error;
     }
   }
 
   async function restore(role) {
     initialize();
+    if (role === 'management') {
+      const saved = readCreds();
+      if (!saved) return null;
+      managerCreds = saved;
+      try {
+        return await call('getManagementSnapshot');
+      } catch (error) {
+        managerCreds = null;
+        storeCreds(null);
+        if (error && error.code === 'functions/permission-denied') return null;
+        throw error;
+      }
+    }
     const user = auth.currentUser;
     if (!user) return null;
     try {
@@ -102,6 +140,8 @@
 
   async function logout() {
     initialize();
+    managerCreds = null;
+    storeCreds(null);
     await auth.signOut();
   }
 
@@ -110,6 +150,7 @@
     loginManagement: loginManagement,
     restore: restore,
     logout: logout,
-    call: call
+    call: call,
+    setManagerCreds: setManagerCreds
   };
 })();

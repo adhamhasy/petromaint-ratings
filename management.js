@@ -1,7 +1,7 @@
   const esc = PMShield.esc;
   // Chart.js comes from a CDN, so skip the styling if it didn't load
   if (window.Chart) {
-    Chart.defaults.font.family = 'Cairo, system-ui, sans-serif';
+    Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
     Chart.defaults.plugins.legend.position = 'bottom';
     Chart.defaults.elements.bar.borderRadius = 6;
   }
@@ -395,6 +395,7 @@
     try {
       const result = await FirebaseData.call('changeManagerCredentials', { currentPassword: o, username: user, newPassword: n });
       storeCache.manager = { username: result.username, mustChange: false };
+      FirebaseData.setManagerCreds(result.username, n || o);
     } catch (error) {
       return say(
         error.code === 'functions/permission-denied'

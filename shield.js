@@ -41,6 +41,8 @@
       setup: 'تحقق Cloudflare غير مُعد. يرجى إبلاغ الإدارة.',
       failed: 'تعذر التحقق. حدّث التحقق وحاول مرة أخرى.',
       service: 'تعذر الاتصال بالخدمة. حاول مرة أخرى.',
+      perm: 'الخادم يفتقد صلاحية Token Creator. راجع خطوات الإعداد في README.',
+      deploy: 'دوال الخادم غير منشورة بعد. نفّذ firebase deploy --only functions.',
       bad: 'اسم المستخدم أو كلمة المرور غير صحيحة.'
     },
     en: {
@@ -49,6 +51,8 @@
       setup: 'Cloudflare verification is not configured. Contact Management.',
       failed: 'Verification failed. Refresh the challenge and try again.',
       service: 'Unable to reach the service. Please try again.',
+      perm: 'The server is missing the Token Creator role. See the setup steps in the README.',
+      deploy: 'The server functions are not deployed yet. Run firebase deploy --only functions.',
       bad: 'Invalid username or password.'
     }
   };
@@ -221,11 +225,14 @@
         } catch (requestError) {
           if (requestError && /^auth\/(invalid-credential|wrong-password|user-not-found)$/.test(requestError.code)) {
             showMessage(TEXT[lang()].bad);
+          } else if (requestError && requestError.code === 'functions/not-found') {
+            showMessage(TEXT[lang()].deploy);
           } else if (requestError && requestError.code === 'functions/unauthenticated') {
             showMessage(TEXT[lang()].failed);
           } else {
             showMessage(TEXT[lang()].service);
           }
+          console.error(requestError);
           return { ok: false };
         } finally {
           button.disabled = !resetChallenge();
