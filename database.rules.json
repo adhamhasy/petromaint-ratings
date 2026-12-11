@@ -32,10 +32,10 @@
         "$month": {
           ".read": "auth != null && ((auth.uid === $uid && root.child('employees').child(auth.uid).exists()) || root.child('managers').child(auth.uid).val() === true)",
           ".write": "auth != null && (root.child('managers').child(auth.uid).val() === true || (auth.uid === $uid && root.child('employees').child(auth.uid).exists() && !data.exists() && ($month === '0' || $month === '1' || $month === '2' || $month === '3' || $month === '4' || $month === '5' || $month === '6' || $month === '7' || $month === '8' || $month === '9' || $month === '10' || $month === '11'))) ",
-          ".validate": "root.child('managers').child(auth.uid).val() === true || (newData.hasChildren(['entries', 'createdAt']) && newData.numChildren() === 2 && newData.child('createdAt').isNumber() && root.child('names').numChildren() > 0 && newData.child('entries').numChildren() === root.child('names').numChildren())",
+          ".validate": "root.child('managers').child(auth.uid).val() === true || (newData.hasChildren(['entries', 'createdAt']) && newData.child('createdAt').isNumber() && root.child('names').exists())",
           "entries": {
             "$nameId": {
-              ".validate": "root.child('names').child($nameId).exists() && newData.hasChildren(['teamwork', 'hardworking']) && newData.numChildren() === 2",
+              ".validate": "root.child('names').child($nameId).exists() && newData.hasChildren(['teamwork', 'hardworking'])",
               "teamwork": {
                 ".validate": "newData.isNumber() && (newData.val() === 1 || newData.val() === 2 || newData.val() === 3)"
               },
